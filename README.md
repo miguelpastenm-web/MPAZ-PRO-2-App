@@ -323,8 +323,6 @@ Luego prueba el flujo en el emulador: entra como **Jefatura UTP** para revisar o
 - El estudiante recibe las actividades de los objetivos autorizados y asignados, y sus resultados se envían a `ms-resultados`.
 - Los repositorios remotos exponen los errores HTTP y de conexión a sus ViewModels. En contenidos, el mensaje del servidor se muestra cuando está disponible para HTTP 400 o 404.
 
-![Pantalla Historial en el servidor (versión anterior a la separación por perfiles)](docs/capturas/historial-servidor.png)
-
 ## API externa Dog CEO
 
 En **Ciencias Naturales**, el botón **Material de aprendizaje** muestra una foto aleatoria con preguntas para observar y describir al animal. El recurso indica cuándo está cargando, permite solicitar otra foto y ofrece reintentar si ocurre un error; la evaluación no depende de él.
@@ -410,8 +408,7 @@ Desde la raíz del repositorio, ejecuta los siguientes comandos con el Gradle Wr
 
 Las evidencias están en `docs/capturas/`:
 
-- Pantalla **Historial en el servidor** de la versión anterior, conectada a `ms-resultados` (ver captura en la sección de microservicios).
-- [Resumen de 42 pruebas unitarias](docs/capturas/test-resultados-42.png), de la integración con `ms-resultados`.
+- [Resumen de las 214 pruebas unitarias](docs/capturas/test-resultados-214.jpg), todas aprobadas.
 - Cobertura JaCoCo de la suite actual: [total](docs/capturas/jacoco-total.jpg), [`data.repository`](docs/capturas/jacoco-data-repository.jpg), [`viewmodel.student`](docs/capturas/jacoco-viewmodel-student.jpg) y [`viewmodel.teacher`](docs/capturas/jacoco-viewmodel-teacher.jpg).
 - Capturas de la app en el emulador, con los servicios locales en marcha:
   [inicio](docs/capturas/app-01-inicio.png),
@@ -425,7 +422,7 @@ Las evidencias están en `docs/capturas/`:
   [informe del docente](docs/capturas/app-09-docente-informe.png).
 - Verificación de la firma del APK ([apksigner](docs/capturas/apk-firmado-apksigner.txt)) y datos del almacén de claves ([keytool](docs/capturas/keystore-jks-keytool.txt)).
 
-Las capturas de JaCoCo corresponden a la suite actual; el resumen de 42 pruebas y la pantalla del historial corresponden a la integración de resultados. En la revisión `c635612` se ejecutaron 81 pruebas unitarias, todas aprobadas, incluidas las de contenidos y Dog CEO. Tras la separación por perfiles la suite suma 103 pruebas unitarias: se añadieron las del ViewModel docente (filtro por asignatura y autorización, estados, asignación y rendimiento), las del ViewModel del estudiante (sin promedio ni puntaje), la asignación en SharedPreferences, la consulta de aprobación y el envío de resultados. La suite actual reúne 214 pruebas unitarias, todas aprobadas, con cobertura de líneas e instrucciones superior al 80 % en los paquetes `viewmodel` (y sus subpaquetes `student`, `teacher` y `utp`) y `data.repository`, medida con `createDebugUnitTestCoverageReport`.
+Las capturas de pruebas, de JaCoCo y de la app corresponden a la versión actual. En la revisión `c635612` se ejecutaron 81 pruebas unitarias, todas aprobadas, incluidas las de contenidos y Dog CEO. Tras la separación por perfiles la suite suma 103 pruebas unitarias: se añadieron las del ViewModel docente (filtro por asignatura y autorización, estados, asignación y rendimiento), las del ViewModel del estudiante (sin promedio ni puntaje), la asignación en SharedPreferences, la consulta de aprobación y el envío de resultados. La suite actual reúne 214 pruebas unitarias, todas aprobadas, con cobertura de líneas e instrucciones superior al 80 % en los paquetes `viewmodel` (y sus subpaquetes `student`, `teacher` y `utp`) y `data.repository`, medida con `createDebugUnitTestCoverageReport`.
 
 ## APK firmado
 
