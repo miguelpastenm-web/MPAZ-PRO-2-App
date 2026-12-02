@@ -9,4 +9,6 @@ public interface ResultadoRepository extends JpaRepository<Resultado, Integer> {
     List<Resultado> findByEstudianteFicticioId(Integer estudianteFicticioId);
 
     List<Resultado> findByOaId(Integer oaId);
+
+    List<Resultado> findByEstudianteFicticioIdAndOaId(Integer estudianteFicticioId, Integer oaId);
 }

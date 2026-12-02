@@ -1,0 +1,41 @@
+# Una base de datos MySQL por microservicio (cada servicio es dueno de sus datos).
+services:
+  db-resultados:
+    image: mysql:8.4
+    container_name: mpaz-db-resultados
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root2026}
+      MYSQL_DATABASE: resultadosdb
+      MYSQL_USER: ${DB_USER:-mpaz}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-mpaz2026}
+    ports:
+      - "3307:3306"
+    volumes:
+      - resultados-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_ROOT_PASSWORD:-root2026}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  db-contenidos:
+    image: mysql:8.4
+    container_name: mpaz-db-contenidos
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root2026}
+      MYSQL_DATABASE: contenidosdb
+      MYSQL_USER: ${DB_USER:-mpaz}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-mpaz2026}
+    ports:
+      - "3308:3306"
+    volumes:
+      - contenidos-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_ROOT_PASSWORD:-root2026}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  resultados-data:
+  contenidos-data:

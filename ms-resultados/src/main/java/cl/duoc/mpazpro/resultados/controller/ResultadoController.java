@@ -1,5 +1,6 @@
 package cl.duoc.mpazpro.resultados.controller;
 
+import cl.duoc.mpazpro.resultados.dto.AprobacionResponse;
 import cl.duoc.mpazpro.resultados.dto.ResultadoRequest;
 import cl.duoc.mpazpro.resultados.model.Resultado;
 import cl.duoc.mpazpro.resultados.service.ResultadoService;
@@ -32,6 +33,11 @@ public class ResultadoController {
     public List<Resultado> listar(@RequestParam(required = false) Integer estudianteId,
                                   @RequestParam(required = false) Integer oaId) {
         return service.listar(estudianteId, oaId);
+    }
+
+    @GetMapping("/aprobacion")
+    public AprobacionResponse aprobacion(@RequestParam Integer estudianteId, @RequestParam Integer oaId) {
+        return service.calcularAprobacion(estudianteId, oaId);
     }
 
     @GetMapping("/{id}")
