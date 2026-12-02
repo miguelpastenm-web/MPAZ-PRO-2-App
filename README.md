@@ -47,9 +47,9 @@ En el escenario planteado, las actividades y evaluaciones de las asignaturas pri
 
 **MPAZ PRO 2.0** propone una solución móvil que permite consultar actividades didácticas, responder preguntas de selección múltiple, recibir retroalimentación inmediata y almacenar resultados por Objetivo de Aprendizaje.
 
-La aplicación incorpora formularios para configurar parámetros de evaluación, mecanismos de apoyo pedagógico, reportes de resultados y acceso a recursos nativos del dispositivo.
+La aplicación incorpora formularios para configurar parámetros de evaluación, material de aprendizaje por asignatura, un informe pedagógico general y acceso a recursos nativos del dispositivo.
 
-La app conserva los parámetros, los resultados de las evaluaciones y las actividades precargadas en el dispositivo. Utiliza microservicios locales para el catálogo curricular y los resultados, y consulta Dog CEO para el recurso de observación de perros en Ciencias Naturales.
+La app conserva en el dispositivo los parámetros de evaluación, los objetivos asignados y los resultados de las evaluaciones. Utiliza microservicios locales para el catálogo curricular y los resultados, y consulta Dog CEO para el material de aprendizaje de Ciencias Naturales.
 
 Para fines académicos y de demostración, se utilizan actividades precargadas e identificadores de estudiantes simulados.
 
@@ -84,7 +84,7 @@ Detalles del flujo:
 - **Estado de la interfaz.** AndroidX Lifecycle y ViewModel con `StateFlow`.
 - **Concurrencia:** Kotlin Coroutines.
 - **Red.** Retrofit 2.11 con Gson y OkHttp.
-- **Backend local:** Spring Boot 3 (Java 17) con H2, repositorio [mpaz-backend](https://github.com/miguelpastenm-web/mpaz-backend).
+- **Backend local:** Spring Boot 3 (Java 17) con MySQL en Docker (perfil `h2` opcional), repositorio [mpaz-backend](https://github.com/miguelpastenm-web/mpaz-backend).
 - **Pruebas.** JUnit 4 y JUnit 5, Kotest, MockK y kotlinx-coroutines-test. El módulo declara AndroidX Test, Espresso y Compose UI Test para las pruebas instrumentadas.
 - **Cobertura:** JaCoCo (reporte de Android Gradle Plugin).
 - **Acceso a datos:** DAO y patrón Repository.
@@ -108,18 +108,17 @@ La aplicación incorpora actividades didácticas para cuatro asignaturas de Segu
 - Ciencias Naturales.
 - Historia y Geografía.
 
-Room incluye **ocho actividades precargadas** asociadas a objetivos de aprendizaje. En **Jefatura UTP → asignatura**, la UTP puede listar, crear, editar y eliminar los objetivos de la asignatura seleccionada y las actividades de cada objetivo. También cambia la autorización del objetivo. El catálogo se guarda en `ms-contenidos`.
+El catálogo que usa el estudiante viene de `ms-contenidos`; Room conserva sus tablas y las ocho actividades precargadas, pero la pantalla del estudiante ya no las muestra. En **Jefatura UTP → asignatura**, la UTP puede listar, crear, editar y eliminar los objetivos de la asignatura seleccionada y las actividades de cada objetivo. También cambia la autorización del objetivo. El catálogo se guarda en `ms-contenidos`.
 
 ### 2. Formularios con Validaciones Desacopladas
 
 El formulario docente permite ingresar y configurar:
 
-- Asignatura a evaluar.
+- Asignatura a evaluar (la que el docente elige al entrar; los parámetros se guardan por asignatura).
 - Nombre del docente.
 - Código o identificador institucional.
 - Máximo de intentos permitido, entre 1 y 5.
 - Fecha límite de rendición.
-- Activación o desactivación de pistas pedagógicas.
 - Confirmación de los parámetros mediante Checkbox.
 
 La validación se encuentra centralizada en `TeacherFormViewModel`, separando la lógica de negocio de los componentes visuales.
@@ -135,11 +134,11 @@ Se implementaron las siguientes verificaciones:
 
 Cuando existen errores, los campos muestran mensajes específicos e indicadores visuales. Cuando los datos son válidos, aparece una confirmación mediante una animación.
 
-El máximo de intentos se aplica al estudiante simulado cuando hay parámetros guardados para la asignatura. La fecha límite se valida al guardar el formulario y se muestra al estudiante.
+El estudiante solo puede evaluarse en una asignatura con parámetros guardados; sin ellos ve "Tu docente aún no habilitó esta evaluación". El máximo de intentos se aplica al estudiante simulado y la fecha límite se valida al guardar y se muestra al estudiante. Si el docente guarda los parámetros sin haber asignado objetivos, el formulario lo avisa.
 
 ### 3. Actividades Interactivas para Estudiantes
 
-La pantalla `StudentActivityScreen` consulta las actividades de los objetivos remotos autorizados por UTP y asignados por el docente en la asignatura. Usa Room si falla la conexión, si la asignatura carece de objetivos remotos o si sus objetivos autorizados todavía no tienen actividades.
+La pantalla `StudentActivityScreen` consulta en `ms-contenidos` las actividades de los objetivos autorizados por UTP y asignados por el docente en la asignatura. Si no hay conexión muestra "No se pudo conectar. Intenta de nuevo."; si un objetivo no tiene actividades, lo indica y el botón de la asignatura se deshabilita cuando ningún objetivo las tiene.
 
 Sus características incluyen:
 
@@ -150,23 +149,21 @@ Sus características incluyen:
 - Retroalimentación visual inmediata.
 - Indicador de avance entre actividades.
 - Navegación progresiva entre desafíos.
-- Posibilidad de iniciar una nueva evaluación al finalizar.
+- Objetivo que se está evaluando y texto "Intento N de M" durante la evaluación.
+- Posibilidad de iniciar una nueva evaluación al finalizar, solo si quedan intentos.
+- Bloqueo con "Ya usaste tus intentos disponibles" cuando se alcanza el máximo. Los intentos usados se muestran como "Intentos usados: K de M" y nunca superan el máximo, aunque el docente lo baje después.
+- Saludo neutro "¡Hola, estudiante!" hasta que el estudiante personaliza su perfil.
 
 Las respuestas se registran temporalmente durante la evaluación y luego se envían al ViewModel para calcular los resultados.
 
-### 4. Pistas Pedagógicas Configurables
+### 4. Material de aprendizaje por asignatura
 
-El formulario docente incorpora un Switch denominado **Permitir pistas pedagógicas**.
+Cada tarjeta de asignatura del estudiante tiene el botón **Material de aprendizaje**, independiente de "Iniciar Desafío".
 
-Su configuración permite:
+- En **Ciencias Naturales** abre el recurso de observación de perros (Dog CEO): foto aleatoria, preguntas para observar y describir, y botón para ver otro perro.
+- En las demás asignaturas el botón está deshabilitado y dice "Material de aprendizaje: disponible próximamente".
 
-- Activar las pistas para mostrar la sección de ayuda guiada.
-- Desactivar las pistas para ocultar dicha sección en las actividades del estudiante.
-- Conservar la preferencia mediante almacenamiento local.
-
-Esta funcionalidad utiliza `SharedPreferences` a través de `ConfiguracionEvaluacion.kt`.
-
-La pantalla del estudiante consulta esta preferencia para determinar si debe mostrar u ocultar la ayuda guiada.
+La evaluación ya no incluye el recurso ni la ayuda guiada. Si Dog CEO falla, el recurso muestra un mensaje y permite reintentar.
 
 ### 5. Arquitectura MVVM y Persistencia con Room
 
@@ -197,7 +194,7 @@ Al finalizar una evaluación, la aplicación:
 2. Agrupa las preguntas según su Objetivo de Aprendizaje.
 3. Calcula los aciertos por objetivo.
 4. Obtiene el porcentaje de logro correspondiente.
-5. Guarda los resultados mediante el repositorio y Room.
+5. Guarda los resultados mediante el repositorio y Room, y los envía a `ms-resultados` por cada objetivo asignado (si el servidor no responde, Room los conserva y el estudiante no ve error).
 
 Los resultados se almacenan en la tabla `resultados_prueba` y contienen:
 
@@ -212,7 +209,7 @@ Se utiliza una operación de inserción múltiple para guardar conjuntamente los
 
 Los registros permanecen almacenados después de cerrar y volver a abrir la aplicación.
 
-Room registra el número de intento por objetivo para el estudiante simulado. Los resultados e intentos de las actividades remotas se agrupan por el objetivo local de cada asignatura. El historial remoto tiene su propio flujo de consulta y edición.
+Room registra el número de intento por objetivo para el estudiante simulado. Los resultados e intentos de las actividades remotas se agrupan por el objetivo local de cada asignatura.
 
 ### 7. Informe pedagógico general (perfil docente)
 
@@ -241,7 +238,7 @@ Permite generar y guardar reportes JSON dentro del almacenamiento interno de And
 
 Permite seleccionar una ubicación y guardar el documento mediante el gestor de archivos del dispositivo.
 
-La aplicación también incluye una interfaz para consultar los reportes almacenados localmente.
+Ambos guardan el informe pedagógico general descrito en la sección 7, con el nombre de archivo que elige el docente.
 
 Ambos métodos fueron probados durante el desarrollo.
 
@@ -271,7 +268,7 @@ Entre los elementos implementados se encuentran:
 - Mensajes de error y confirmación.
 - Retroalimentación mediante colores e iconos.
 - Animaciones de entrada y salida.
-- Expansión de tarjetas de ayuda guiada.
+- Diálogo del material de aprendizaje.
 - Transiciones visuales entre actividades.
 
 Se utilizan componentes como `AnimatedVisibility`, `CircularProgressIndicator` y `animateContentSize`.
@@ -282,7 +279,7 @@ El botón **Escuchar Instrucción** usa Text-to-Speech de Android cuando el moto
 
 ## Microservicios y configuración del emulador
 
-Los dos servicios son aplicaciones Spring Boot 3 (Java 17) con bases de datos H2 independientes. El código y los contratos están en [mpaz-backend](https://github.com/miguelpastenm-web/mpaz-backend).
+Los dos servicios son aplicaciones Spring Boot 3 (Java 17), cada uno con su propia base MySQL en Docker (el perfil `h2` permite ejecutarlos sin Docker). El código y los contratos están en [mpaz-backend](https://github.com/miguelpastenm-web/mpaz-backend).
 
 | Servicio | URL base en el emulador | Rutas que consume Android |
 |---|---|---|
@@ -311,7 +308,7 @@ cd mpaz-backend/ms-contenidos
 ./mvnw spring-boot:run
 ```
 
-Si usas la versión del backend con MySQL en Docker, levanta primero las bases desde la raíz del backend con `docker compose up -d` y luego arranca los dos servicios.
+Para usar MySQL, levanta primero las bases desde la raíz del backend con `docker compose up -d` y luego arranca los dos servicios. Para usar H2 sin Docker, agrega `-Dspring-boot.run.profiles=h2` al comando de cada servicio.
 
 Con `ms-contenidos` en marcha, carga objetivos y actividades de ejemplo (datos ficticios, 3 objetivos por asignatura, autorizados con 2 actividades cada uno; queda 1 en borrador por asignatura, salvo Ciencias Naturales, que tiene los 3 autorizados). El script no repite la carga si el catálogo ya tiene objetivos:
 
@@ -330,7 +327,7 @@ Luego prueba el flujo en el emulador: entra como **Jefatura UTP** para revisar o
 
 ## API externa Dog CEO
 
-En las actividades de **Ciencias Naturales**, una foto aleatoria acompaña preguntas para observar y describir al animal. El recurso indica cuándo está cargando, permite solicitar otra foto y ofrece reintentar si ocurre un error; la actividad sigue funcionando aunque la API falle.
+En **Ciencias Naturales**, el botón **Material de aprendizaje** muestra una foto aleatoria con preguntas para observar y describir al animal. El recurso indica cuándo está cargando, permite solicitar otra foto y ofrece reintentar si ocurre un error; la evaluación no depende de él.
 
 `DogCeoApi` consulta `GET https://dog.ceo/api/breeds/image/random` sin autenticación. `DogCeoRepository` usa la URL devuelta para descargar la foto desde `images.dog.ceo` y el ViewModel prepara la imagen para Compose. El recurso necesita acceso a Internet y funciona independientemente de los microservicios locales. [Documentación de Dog CEO](https://dog.ceo/dog-api/documentation/random)
 
@@ -351,7 +348,7 @@ app/
 │       ├── ui/
 │       │   ├── components/    Campos validados y lector de instrucciones
 │       │   ├── navigation/    Rutas y grafo de navegación
-│       │   ├── screens/      Pantallas student/ y teacher/
+│       │   ├── screens/      Pantallas student/, teacher/ y utp/
 │       │   └── theme/         Colores, tipografía y tema
 │       └── viewmodel/         Estados y lógica de presentación
 ├── src/test/                 Pruebas unitarias JVM
@@ -443,7 +440,7 @@ keytool -list -v -keystore keystore/mpaz-release.jks
 Durante el desarrollo se efectuaron pruebas en un emulador Android, incluyendo:
 
 - Compilación del proyecto después de integrar las ramas de trabajo.
-- Carga de actividades desde Room.
+- Carga de actividades desde `ms-contenidos` según los objetivos asignados.
 - Presentación de preguntas y alternativas.
 - Retroalimentación para respuestas correctas e incorrectas.
 - Registro de resultados de evaluación en SQLite.
@@ -451,10 +448,10 @@ Durante el desarrollo se efectuaron pruebas en un emulador Android, incluyendo:
 - Rechazo de intentos fuera del rango permitido.
 - Validación de fechas inexistentes y anteriores a la fecha actual.
 - Funcionamiento del Checkbox de confirmación.
-- Activación y desactivación de pistas pedagógicas.
+- Bloqueo por máximo de intentos y visualización de "Intento N de M".
+- Material de aprendizaje en Ciencias Naturales y botón deshabilitado en las demás asignaturas.
 - Guardado de preferencias mediante SharedPreferences.
-- Generación de reportes JSON a partir de resultados de Room.
-- Filtrado de los reportes por asignatura.
+- Generación del informe pedagógico general en JSON a partir de `ms-resultados` y `ms-contenidos`.
 - Almacenamiento privado de reportes.
 - Exportación de documentos mediante SAF.
 - Captura y almacenamiento de fotografías de perfil.
@@ -468,7 +465,8 @@ Estas pruebas permitieron comprobar el funcionamiento de las características pr
 Por tratarse de un proyecto académico desarrollado como MVP, existen aspectos que pueden ampliarse en futuras versiones:
 
 - La identificación de estudiantes utiliza registros simulados.
-- El máximo de intentos se aplica solo cuando el docente configuró la asignatura; si no la configuró, el estudiante no tiene límite. Los intentos se cuentan sobre el estudiante simulado.
+- Sin parámetros del docente, el estudiante no puede evaluarse en esa asignatura. Los intentos se cuentan sobre el estudiante simulado.
+- El material de aprendizaje solo existe para Ciencias Naturales.
 - El catálogo remoto depende de la autorización del objetivo y de las actividades asociadas a él.
 - La lectura en voz alta de las instrucciones depende del motor Text-to-Speech y del idioma español instalados en el dispositivo; si no están disponibles, no se reproduce.
 - Los reportes representan los resultados efectivamente almacenados, pero no disponen de información real de matrícula del establecimiento.
@@ -489,8 +487,8 @@ Por tratarse de un proyecto académico desarrollado como MVP, existen aspectos q
 
 ## Conclusión
 
-**MPAZ PRO 2.0** integra herramientas de desarrollo móvil Android para ofrecer una experiencia didáctica interactiva y un mecanismo local de registro de resultados académicos.
+**MPAZ PRO 2.0** integra herramientas de desarrollo móvil Android para ofrecer una experiencia didáctica interactiva y un registro de resultados académicos que combina almacenamiento local y microservicios.
 
 El proyecto permite demostrar el uso de **Kotlin, Jetpack Compose, arquitectura MVVM, Room Database, StateFlow, validaciones desacopladas, recursos nativos y trabajo colaborativo mediante GitHub y Trello**.
 
-La incorporación de evaluaciones almacenadas en Room, pistas configurables y reportes JSON basados en resultados reales constituye una base funcional para continuar desarrollando herramientas digitales de apoyo educativo.
+La incorporación de perfiles diferenciados, evaluaciones con intentos controlados y un informe JSON basado en resultados reales constituye una base funcional para continuar desarrollando herramientas digitales de apoyo educativo.
