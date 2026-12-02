@@ -18,7 +18,7 @@ import java.io.FileOutputStream
 data class ProfileUiState(
     val nombre: String = "",
     val apellido: String = "",
-    val curso: String = "",
+    val curso: String = PerfilEstudianteManager.CURSO,
     val fotoBitmap: Bitmap? = null,
     val mensajeEstado: String? = null,
     val esError: Boolean = false
@@ -49,13 +49,11 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
     private fun cargarPerfilDesdePreferences() {
         val nombre = PerfilEstudianteManager.obtenerNombre(context)
         val apellido = PerfilEstudianteManager.obtenerApellido(context)
-        val curso = PerfilEstudianteManager.obtenerCurso(context)
         val avatar = cargarAvatarDesdeArchivo()
 
         _uiState.value = ProfileUiState(
             nombre = nombre,
             apellido = apellido,
-            curso = curso,
             fotoBitmap = avatar
         )
     }
@@ -75,10 +73,6 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(apellido = valor) }
     }
 
-    fun onCursoChange(valor: String) {
-        _uiState.update { it.copy(curso = valor) }
-    }
-
     /**
      * Persiste los datos del perfil en SharedPreferences.
      */
@@ -87,8 +81,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         PerfilEstudianteManager.guardarPerfil(
             context = context,
             nombre = state.nombre,
-            apellido = state.apellido,
-            curso = state.curso
+            apellido = state.apellido
         )
         val completo = "${state.nombre} ${state.apellido}".trim().ifEmpty { "Estudiante" }
         _uiState.update {

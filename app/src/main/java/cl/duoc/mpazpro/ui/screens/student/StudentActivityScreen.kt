@@ -15,10 +15,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -50,8 +48,7 @@ data class ActividadDidactica(
     val pregunta: String,
     val audioInstruccion: String,
     val opciones: List<String>,
-    val respuestaCorrectaIndex: Int,
-    val explicacionGuiada: String
+    val respuestaCorrectaIndex: Int
 )
 
 /**
@@ -73,21 +70,6 @@ fun StudentActivityScreen(
     oaId: Int = -1,
     studentViewModel: StudentActivityViewModel = viewModel()
 ) {
-    val asignaturaSeleccionada = if (oaId > 0) {
-        when (oaId) {
-            1 -> "Lenguaje y Comunicación"
-            2 -> "Matemática"
-            3 -> "Ciencias Naturales"
-            4 -> "Historia y Geografía"
-            else -> ""
-        }
-    } else ""
-
-    // Consultamos las pistas desde el ViewModel (no desde la capa de datos directamente)
-    val permitirPistas = remember(asignaturaSeleccionada) {
-        studentViewModel.obtenerPermitirPistas(asignaturaSeleccionada)
-    }
-
     // La ruta conserva el identificador local de la asignatura.
     LaunchedEffect(oaId) {
         studentViewModel.cargarActividades(if (oaId > 0) oaId else null)
@@ -104,17 +86,23 @@ fun StudentActivityScreen(
     val mensajeError by studentViewModel.mensajeError
         .collectAsStateWithLifecycle()
 
-    val avisoContenidos by studentViewModel.avisoContenidos.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(avisoContenidos) {
-        avisoContenidos?.let { snackbarHostState.showSnackbar(it) }
-    }
-
     // Observamos el estado del guardado de los resultados.
     val guardandoResultados by studentViewModel.guardandoResultados
         .collectAsStateWithLifecycle()
 
     val resultadosGuardados by studentViewModel.resultadosGuardados
+        .collectAsStateWithLifecycle()
+
+    val estadoObjetivos by studentViewModel.estadoObjetivos
+        .collectAsStateWithLifecycle()
+
+    val quedanIntentos by studentViewModel.quedanIntentos
+        .collectAsStateWithLifecycle()
+
+    val intentoActual by studentViewModel.intentoActual
+        .collectAsStateWithLifecycle()
+
+    val intentosUsadosTexto by studentViewModel.intentosUsadosTexto
         .collectAsStateWithLifecycle()
 
 
@@ -141,8 +129,7 @@ fun StudentActivityScreen(
                 opciones = opciones,
                 respuestaCorrectaIndex = opciones.indexOf(
                     actividad.respuestaCorrecta
-                ),
-                explicacionGuiada = "Lee la pregunta con atención y elige la respuesta que consideres correcta."
+                )
             )
         }
     }
@@ -170,7 +157,6 @@ fun StudentActivityScreen(
 
 
 
-    var mostrarPista by remember { mutableStateOf(false) }
     var audioReproduciendo by remember { mutableStateOf(false) }
     var audioNoDisponible by remember { mutableStateOf(false) }
 
@@ -199,7 +185,6 @@ fun StudentActivityScreen(
     LaunchedEffect(indiceActual) {
         estaCargando = true
         opcionSeleccionada = null
-        mostrarPista = false
         audioReproduciendo = false
         audioNoDisponible = false
         lector.detener() // Cortamos la lectura de la pregunta anterior.
@@ -234,7 +219,6 @@ fun StudentActivityScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Mi Actividad - 2.º Básico") },
@@ -293,6 +277,9 @@ fun StudentActivityScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(24.dp)
                     )
+                    intentosUsadosTexto?.let {
+                        Text(text = it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
                     TextButton(onClick = {
                         studentViewModel.cargarActividades(oaId.takeIf { it > 0 })
                     }) { Text("Volver a consultar") }
@@ -307,6 +294,17 @@ fun StudentActivityScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    // Objetivo que está trabajando el estudiante
+                    studentViewModel.objetivoDe(actividadActual.id)?.let { objetivo ->
+                        Text(
+                            text = "Tu objetivo: ${objetivo.codigo} – ${objetivo.descripcion}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
                     // Indicador de Progreso
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -326,6 +324,17 @@ fun StudentActivityScreen(
                             text = "Desafío ${indiceActual + 1} de ${actividades.size}",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    // Intento que está rindiendo el estudiante: "Intento N de M"
+                    intentoActual?.let { intento ->
+                        Text(
+                            text = intento.texto,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
 
@@ -604,76 +613,56 @@ fun StudentActivityScreen(
 
                                     Spacer(modifier = Modifier.height(12.dp))
 
-                                    Button(
-                                        onClick = {
-                                            // Limpiamos las respuestas de la evaluación anterior.
-                                            respuestasRegistradas.clear()
+                                    // Estado simple de cada objetivo: sin promedio ni puntaje.
+                                    actividades.mapNotNull { studentViewModel.objetivoDe(it.id) }
+                                        .distinctBy { it.id }
+                                        .forEach { objetivo ->
+                                            Text(
+                                                text = if (estadoObjetivos[objetivo.id] == true)
+                                                    "${objetivo.codigo}: Objetivo logrado ✓"
+                                                else
+                                                    "${objetivo.codigo}: Sigue practicando",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
 
-                                            // Volvemos a la primera pregunta.
-                                            indiceActual = 0
+                                    Spacer(modifier = Modifier.height(12.dp))
 
-                                            // Quitamos la alternativa seleccionada.
-                                            opcionSeleccionada = null
+                                    if (quedanIntentos) {
+                                        Button(
+                                            onClick = {
+                                                // Limpiamos las respuestas de la evaluación anterior.
+                                                respuestasRegistradas.clear()
 
-                                            // Permitimos guardar una nueva evaluación.
-                                            studentViewModel.reiniciarGuardado()
+                                                // Volvemos a la primera pregunta.
+                                                indiceActual = 0
 
-                                            // Recargamos para volver a comprobar el límite de intentos.
-                                            studentViewModel.cargarActividades(if (oaId > 0) oaId else null)
-                                        },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp)
-                                    ) {
-                                        Text("Nueva evaluación")
+                                                // Quitamos la alternativa seleccionada.
+                                                opcionSeleccionada = null
+
+                                                // Permitimos guardar una nueva evaluación.
+                                                studentViewModel.reiniciarGuardado()
+
+                                                // Recargamos para volver a comprobar el límite de intentos.
+                                                studentViewModel.cargarActividades(if (oaId > 0) oaId else null)
+                                            },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(48.dp)
+                                        ) {
+                                            Text("Nueva evaluación")
+                                        }
+                                    } else {
+                                        Text(
+                                            text = "Ya usaste tus intentos disponibles",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
                                     }
                                 }
 
-                            }
-                        }
-                    }
-
-                    // Animacion 3: animateContentSize en tarjeta expandible de Pista / Explicacion guiada
-                    if (permitirPistas) {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateContentSize(animationSpec = tween(350))
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Lightbulb, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Ayuda guiada",
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                }}
-
-                                TextButton(onClick = { mostrarPista = !mostrarPista }) {
-                                    Text(if (mostrarPista) "Ocultar" else "Ver Pista")
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null)
-                                }
-                            }
-
-                            if (mostrarPista) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = actividadActual.explicacionGuiada,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
                         }
                     }

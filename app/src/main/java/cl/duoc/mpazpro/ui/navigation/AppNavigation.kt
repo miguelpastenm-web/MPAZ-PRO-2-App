@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -32,11 +33,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import cl.duoc.mpazpro.ui.screens.student.ProfileCameraScreen
-import cl.duoc.mpazpro.ui.screens.student.ExplorarPerrosScreen
-import cl.duoc.mpazpro.ui.screens.student.ResultadosRemotosScreen
 import cl.duoc.mpazpro.ui.screens.student.StudentActivityScreen
 import cl.duoc.mpazpro.ui.screens.student.StudentHomeScreen
+import cl.duoc.mpazpro.ui.screens.teacher.DocenteInicioScreen
 import cl.duoc.mpazpro.ui.screens.teacher.ExportReportScreen
+import cl.duoc.mpazpro.ui.screens.teacher.ObjetivosAprendizajeScreen
+import cl.duoc.mpazpro.ui.screens.utp.UtpInicioScreen
 import cl.duoc.mpazpro.ui.screens.teacher.TeacherFormScreen
 
 /**
@@ -78,60 +80,93 @@ fun AppNavigation(
     ) {
         composable(AppScreens.InicioRol.route) {
             RoleSelectionPlaceholderScreen(
-                onNavigateToTeacher = { navController.navigate(AppScreens.FormularioDocente.route) },
+                onNavigateToUtp = { navController.navigate(AppScreens.InicioUtp.route) },
+                onNavigateToTeacher = { navController.navigate(AppScreens.InicioDocente.route) },
                 onNavigateToStudent = { navController.navigate(AppScreens.HomeEstudiante.route) }
             )
         }
-        composable(AppScreens.HomeEstudiante.route) {
-            StudentHomeScreen(
-                onBack = { navController.popBackStack() },
-                onSelectMateria = { oaId ->
-                    navController.navigate(AppScreens.ActividadesEstudiante.createRoute(oaId))
-                },
-                onNavigateToProfile = { navController.navigate(AppScreens.PerfilCamara.route) },
-                onNavigateToHistorial = { navController.navigate(AppScreens.HistorialServidor.route) },
-                onNavigateToExplorarPerros = { navController.navigate(AppScreens.ExplorarPerros.route) }
-            )
-        }
-        composable(AppScreens.ExplorarPerros.route) {
-            ExplorarPerrosScreen(onBack = { navController.popBackStack() })
-        }
-        composable(AppScreens.HistorialServidor.route) {
-            ResultadosRemotosScreen(
-                onBack = { navController.popBackStack() }
-            )
-        }
-        composable(AppScreens.FormularioDocente.route) {
-            TeacherFormScreen(
-                onBack = { navController.popBackStack() },
-                onNavigateToExport = { navController.navigate(AppScreens.ExportarReporte.route) }
-            )
-        }
-        composable(
-            route = AppScreens.ActividadesEstudiante.route,
-            arguments = listOf(
-                navArgument("oaId") {
-                    type = NavType.IntType
-                    defaultValue = -1
-                }
-            )
-        ) { backStackEntry ->
-            val oaId = backStackEntry.arguments?.getInt("oaId") ?: -1
-            StudentActivityScreen(
-                onBack = { navController.popBackStack() },
-                oaId = oaId
-            )
-        }
-        composable(AppScreens.ExportarReporte.route) {
-            ExportReportScreen(
-                onBack = { navController.popBackStack() }
-            )
-        }
-        composable(AppScreens.PerfilCamara.route) {
-            ProfileCameraScreen(
-                onBack = { navController.popBackStack() }
-            )
-        }
+        utpGraph(navController)
+        docenteGraph(navController)
+        estudianteGraph(navController)
+    }
+}
+
+/** Rutas del perfil UTP. */
+private fun NavGraphBuilder.utpGraph(navController: NavHostController) {
+    composable(AppScreens.InicioUtp.route) {
+        UtpInicioScreen(onBack = { navController.popBackStack() })
+    }
+}
+
+/** Rutas del perfil docente. */
+private fun NavGraphBuilder.docenteGraph(navController: NavHostController) {
+    composable(AppScreens.InicioDocente.route) {
+        DocenteInicioScreen(
+            onBack = { navController.popBackStack() },
+            onParametros = { asignaturaId ->
+                navController.navigate(AppScreens.FormularioDocente.createRoute(asignaturaId))
+            },
+            onObjetivos = { asignaturaId ->
+                navController.navigate(AppScreens.ObjetivosDocente.createRoute(asignaturaId))
+            },
+            onInformes = { navController.navigate(AppScreens.ExportarReporte.route) }
+        )
+    }
+    composable(
+        route = AppScreens.FormularioDocente.route,
+        arguments = listOf(navArgument("asignaturaId") { type = NavType.IntType })
+    ) { backStackEntry ->
+        TeacherFormScreen(
+            asignaturaId = backStackEntry.arguments?.getInt("asignaturaId") ?: 1,
+            onBack = { navController.popBackStack() }
+        )
+    }
+    composable(
+        route = AppScreens.ObjetivosDocente.route,
+        arguments = listOf(navArgument("asignaturaId") { type = NavType.IntType })
+    ) { backStackEntry ->
+        ObjetivosAprendizajeScreen(
+            asignaturaId = backStackEntry.arguments?.getInt("asignaturaId") ?: 1,
+            onBack = { navController.popBackStack() }
+        )
+    }
+    composable(AppScreens.ExportarReporte.route) {
+        ExportReportScreen(
+            onBack = { navController.popBackStack() }
+        )
+    }
+}
+
+/** Rutas del perfil estudiante. */
+private fun NavGraphBuilder.estudianteGraph(navController: NavHostController) {
+    composable(AppScreens.HomeEstudiante.route) {
+        StudentHomeScreen(
+            onBack = { navController.popBackStack() },
+            onSelectMateria = { oaId ->
+                navController.navigate(AppScreens.ActividadesEstudiante.createRoute(oaId))
+            },
+            onNavigateToProfile = { navController.navigate(AppScreens.PerfilCamara.route) }
+        )
+    }
+    composable(
+        route = AppScreens.ActividadesEstudiante.route,
+        arguments = listOf(
+            navArgument("oaId") {
+                type = NavType.IntType
+                defaultValue = -1
+            }
+        )
+    ) { backStackEntry ->
+        val oaId = backStackEntry.arguments?.getInt("oaId") ?: -1
+        StudentActivityScreen(
+            onBack = { navController.popBackStack() },
+            oaId = oaId
+        )
+    }
+    composable(AppScreens.PerfilCamara.route) {
+        ProfileCameraScreen(
+            onBack = { navController.popBackStack() }
+        )
     }
 }
 
@@ -139,6 +174,7 @@ fun AppNavigation(
 
 @Composable
 private fun RoleSelectionPlaceholderScreen(
+    onNavigateToUtp: () -> Unit,
     onNavigateToTeacher: () -> Unit,
     onNavigateToStudent: () -> Unit
 ) {
@@ -248,7 +284,7 @@ private fun RoleSelectionPlaceholderScreen(
                     Spacer(Modifier.height(32.dp))
 
                     Button(
-                        onClick = onNavigateToTeacher,
+                        onClick = onNavigateToUtp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(60.dp),
@@ -264,7 +300,34 @@ private fun RoleSelectionPlaceholderScreen(
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            text = "Panel Docente / UTP",
+                            text = "Jefatura UTP",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text("›", fontSize = 28.sp)
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    FilledTonalButton(
+                        onClick = onNavigateToTeacher,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp),
+                        shape = RoundedCornerShape(30.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = azulClaro,
+                            contentColor = azulOscuro
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Assignment,
+                            contentDescription = null
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "Docente",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )

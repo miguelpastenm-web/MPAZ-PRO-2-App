@@ -62,6 +62,8 @@ class StudentActivityViewModelTest {
 
         mockkObject(ConfiguracionEvaluacion)
         every { ConfiguracionEvaluacion.obtenerParametros(any(), any()) } returns configConMaximo(2)
+        // El docente asignó el objetivo remoto 17; el estudiante solo recibe objetivos asignados.
+        every { ConfiguracionEvaluacion.obtenerObjetivosAsignados(any(), any()) } returns setOf(17)
 
         repository = mockk(relaxed = true)
         every { repository.obtenerActividades() } returns flowOf(actividades)
@@ -122,7 +124,7 @@ class StudentActivityViewModelTest {
     }
 
     @Test
-    fun cargarActividades_conObjetivoRemotoSinActividadesConservaLasPreguntasDeRoom() {
+    fun cargarActividades_conObjetivoRemotoSinActividadesNoUsaLasPreguntasDeRoom() {
         val api = mockk<ContenidosApi>()
         val objetivo = ObjetivoDto(17, 2, "MA02 OA 01", "Sumas", true)
         coEvery { api.listarObjetivos() } returns respuestaExitosa(listOf(objetivo))
@@ -131,22 +133,21 @@ class StudentActivityViewModelTest {
 
         viewModel.cargarActividades(2)
 
-        assertEquals(actividades, viewModel.actividades.value)
-        assertNull(viewModel.mensajeError.value)
+        assertTrue(viewModel.actividades.value.isEmpty())
+        assertEquals("Este objetivo aún no tiene actividades", viewModel.mensajeError.value)
         assertFalse(viewModel.estaCargando.value)
     }
 
     @Test
-    fun cargarActividades_sinConexionMuestraAvisoYCargaRoom() {
+    fun cargarActividades_sinConexionMuestraMensajeYNoUsaRoom() {
         val api = mockk<ContenidosApi>()
         coEvery { api.listarObjetivos() } throws IOException("sin conexión")
         conectarContenidos(api)
 
         viewModel.cargarActividades(2)
 
-        assertEquals(actividades, viewModel.actividades.value)
-        assertNotNull(viewModel.avisoContenidos.value)
-        assertNull(viewModel.mensajeError.value)
+        assertTrue(viewModel.actividades.value.isEmpty())
+        assertEquals("No se pudo conectar. Intenta de nuevo.", viewModel.mensajeError.value)
         assertFalse(viewModel.estaCargando.value)
     }
 
@@ -208,14 +209,17 @@ class StudentActivityViewModelTest {
     }
 
     @Test
-    fun guardarResultados_sinConfiguracionDocente_noAplicaLimite() {
+    fun guardarResultados_sinConfiguracionDocente_noPermiteRendir() {
         every { ConfiguracionEvaluacion.obtenerParametros(any(), any()) } returns null
         viewModel.cargarActividades(2)
-        coEvery { repository.contarIntentos(1, 2) } returns 10
+
+        assertEquals("Tu docente aún no habilitó esta evaluación", viewModel.mensajeError.value)
+        assertTrue(viewModel.actividades.value.isEmpty())
 
         viewModel.guardarResultados(todasCorrectas)
 
-        assertTrue(viewModel.resultadosGuardados.value)
+        assertFalse(viewModel.resultadosGuardados.value)
+        coVerify(exactly = 0) { repository.insertarResultados(any()) }
     }
 
     @Test

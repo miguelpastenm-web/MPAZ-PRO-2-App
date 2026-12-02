@@ -1,5 +1,6 @@
 package cl.duoc.mpazpro.data.remote
 
+import cl.duoc.mpazpro.data.remote.dto.AprobacionDto
 import cl.duoc.mpazpro.data.remote.dto.ResultadoDto
 import retrofit2.Response
 import retrofit2.http.Body
@@ -18,6 +19,12 @@ interface ResultadosApi {
         @Query("estudianteId") estudianteId: Int? = null,
         @Query("oaId") oaId: Int? = null
     ): Response<List<ResultadoDto>>
+
+    @GET("api/resultados/aprobacion")
+    suspend fun aprobacion(
+        @Query("estudianteId") estudianteId: Int,
+        @Query("oaId") oaId: Int
+    ): Response<AprobacionDto>
 
     @GET("api/resultados/{id}")
     suspend fun obtener(@Path("id") id: Int): Response<ResultadoDto>

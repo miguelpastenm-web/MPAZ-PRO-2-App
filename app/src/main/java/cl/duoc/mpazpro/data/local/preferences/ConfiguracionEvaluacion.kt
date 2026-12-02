@@ -78,4 +78,24 @@ object ConfiguracionEvaluacion {
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean("permitir_pistas", true)
     }
+
+    /**
+     * Guarda los objetivos (ids de ms-contenidos) que el docente asigna al curso en una asignatura.
+     * Usa el mismo prefijo por asignatura que los demás parámetros de evaluación.
+     */
+    fun guardarObjetivosAsignados(context: Context, asignatura: String, oaIds: Set<Int>) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putStringSet("${prefijo(asignatura)}oa_asignados", oaIds.map { it.toString() }.toSet())
+            .apply()
+    }
+
+    /** Ids de los objetivos asignados en la asignatura; vacío si el docente no ha asignado ninguno. */
+    fun obtenerObjetivosAsignados(context: Context, asignatura: String): Set<Int> {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val guardados = prefs.getStringSet("${prefijo(asignatura)}oa_asignados", null) ?: return emptySet()
+        return guardados.mapNotNull { it.toIntOrNull() }.toSet()
+    }
+
+    private fun prefijo(asignatura: String) = "asignatura_${asignatura.trim().lowercase()}_"
 }

@@ -12,40 +12,40 @@ object PerfilEstudianteManager {
     private const val PREFS_PERFIL = "perfil_estudiante_prefs"
     private const val KEY_NOMBRE = "estudiante_nombre"
     private const val KEY_APELLIDO = "estudiante_apellido"
-    private const val KEY_CURSO = "estudiante_curso"
+
+    /** El curso es fijo para todo el MVP: no se edita ni se guarda. */
+    const val CURSO = "2.° Básico"
 
     fun guardarPerfil(
         context: Context,
         nombre: String,
-        apellido: String,
-        curso: String = "2.° Básico A"
+        apellido: String
     ) {
         context.applicationContext
             .getSharedPreferences(PREFS_PERFIL, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_NOMBRE, nombre.trim())
             .putString(KEY_APELLIDO, apellido.trim())
-            .putString(KEY_CURSO, curso.trim().ifEmpty { "2.° Básico A" })
             .apply()
     }
 
     fun obtenerNombre(context: Context): String {
         return context.applicationContext
             .getSharedPreferences(PREFS_PERFIL, Context.MODE_PRIVATE)
-            .getString(KEY_NOMBRE, "Matías") ?: "Matías"
+            .getString(KEY_NOMBRE, "") ?: ""
     }
 
     fun obtenerApellido(context: Context): String {
         return context.applicationContext
             .getSharedPreferences(PREFS_PERFIL, Context.MODE_PRIVATE)
-            .getString(KEY_APELLIDO, "Sepúlveda") ?: "Sepúlveda"
+            .getString(KEY_APELLIDO, "") ?: ""
     }
 
-    fun obtenerCurso(context: Context): String {
-        return context.applicationContext
-            .getSharedPreferences(PREFS_PERFIL, Context.MODE_PRIVATE)
-            .getString(KEY_CURSO, "2.° Básico A") ?: "2.° Básico A"
-    }
+    fun obtenerCurso(@Suppress("UNUSED_PARAMETER") context: Context): String = CURSO
+
+    /** Hay perfil cuando el estudiante guardó al menos su nombre o su apellido. */
+    fun hayPerfilGuardado(context: Context): Boolean =
+        "${obtenerNombre(context)}${obtenerApellido(context)}".isNotBlank()
 
     fun obtenerNombreCompleto(context: Context): String {
         val nom = obtenerNombre(context).trim()

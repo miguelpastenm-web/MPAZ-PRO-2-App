@@ -16,23 +16,8 @@ data class TeacherFormUiState(
     val codigoDocenteError: String? = null,
     val maxIntentosError: String? = null,
     val fechaLimiteError: String? = null,
-    val asignaturaError: String? = null,
     val confirmarParametrosError: String? = null,
     val isSuccess: Boolean = false,
-    val successMessage: String? = null
-) {
-    /**
-     * Evalua si todos los campos requeridos son validos
-     */
-    val isFormValid: Boolean
-        get() = nombreDocente.isNotBlank() &&
-                codigoDocente.isNotBlank() &&
-                maxIntentos.isNotBlank() &&
-                fechaLimite.isNotBlank() &&
-                confirmarParametros &&
-                nombreDocenteError == null &&
-                codigoDocenteError == null &&
-                maxIntentosError == null &&
-                fechaLimiteError == null &&
-                confirmarParametrosError == null
-}
+    val successMessage: String? = null,
+    val avisoSinObjetivos: String? = null
+)

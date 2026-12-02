@@ -1,4 +1,4 @@
-package cl.duoc.mpazpro.viewmodel.teacher
+package cl.duoc.mpazpro.viewmodel.utp
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -25,6 +25,11 @@ class ContenidosDocenteViewModel(
 ) : ViewModel() {
     private val _estado = MutableStateFlow(ContenidosDocenteUiState())
     val estado = _estado.asStateFlow()
+
+    /** Quita el error mostrado, por ejemplo al abrir un formulario nuevo. */
+    fun limpiarError() {
+        _estado.value = _estado.value.copy(error = null)
+    }
 
     fun cargarObjetivos() = ejecutar {
         _estado.value = _estado.value.copy(

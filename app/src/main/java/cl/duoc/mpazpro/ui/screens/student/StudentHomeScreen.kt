@@ -8,16 +8,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Forest
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.School
@@ -35,9 +32,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.duoc.mpazpro.viewmodel.student.EvaluacionConfigUi
+import cl.duoc.mpazpro.viewmodel.student.ObjetivoEstudianteUi
+import cl.duoc.mpazpro.viewmodel.student.ObjetivosEstudianteUiState
+import cl.duoc.mpazpro.viewmodel.student.ObjetivosEstudianteViewModel
+import cl.duoc.mpazpro.viewmodel.student.textoIntentosUsados
+import cl.duoc.mpazpro.viewmodel.student.textoBotonMaterial
+import cl.duoc.mpazpro.viewmodel.student.tieneMaterialDeAprendizaje
 import cl.duoc.mpazpro.viewmodel.student.StudentHomeViewModel
 import cl.duoc.mpazpro.ui.theme.AzulInstitucional
 
@@ -46,11 +50,10 @@ import cl.duoc.mpazpro.ui.theme.AzulInstitucional
  * Define la estructura que necesita la tarjeta visual.
  */
 data class MateriaItem(
-    val oaId: Int,
+    val asignaturaId: Int,
     val nombre: String,
-    val codigoMineduc: String,
-    val descripcion: String,
-    val icono: ImageVector
+    val icono: ImageVector,
+    val objetivos: List<ObjetivoEstudianteUi>
 )
 
 /**
@@ -70,44 +73,29 @@ fun StudentHomeScreen(
     onBack: () -> Unit,
     onSelectMateria: (Int) -> Unit,
     onNavigateToProfile: () -> Unit,
-    onNavigateToHistorial: () -> Unit,
-    onNavigateToExplorarPerros: () -> Unit,
-    homeViewModel: StudentHomeViewModel = viewModel()
+    homeViewModel: StudentHomeViewModel = viewModel(),
+    objetivosViewModel: ObjetivosEstudianteViewModel = viewModel()
 ) {
     val scrollState = rememberScrollState()
     val uiState by homeViewModel.uiState.collectAsStateWithLifecycle()
 
-    // Las 4 asignaturas oficiales de 2.° Básico según el caso Marcela Paz
-    val materias = listOf(
-        MateriaItem(
-            oaId = 1,
-            nombre = "Lenguaje y Comunicación",
-            codigoMineduc = "OA-1",
-            descripcion = "Lectura de palabras, rimas y comprensión de textos breves.",
-            icono = Icons.Default.AutoStories
-        ),
-        MateriaItem(
-            oaId = 2,
-            nombre = "Matemática",
-            codigoMineduc = "OA-2",
-            descripcion = "Sumas divertidas, restas y resolución de problemas cotidianos.",
-            icono = Icons.Default.Calculate
-        ),
-        MateriaItem(
-            oaId = 3,
-            nombre = "Ciencias Naturales",
-            codigoMineduc = "OA-3",
-            descripcion = "Los seres vivos, las plantas y el cuidado del medioambiente.",
-            icono = Icons.Default.Forest
-        ),
-        MateriaItem(
-            oaId = 4,
-            nombre = "Historia y Geografía",
-            codigoMineduc = "OA-4",
-            descripcion = "Nuestra comunidad, lugares importantes y orientación espacial.",
-            icono = Icons.Default.Public
+    val objetivosUi by objetivosViewModel.uiState.collectAsStateWithLifecycle()
+    var materialAbierto by remember { mutableStateOf(false) }
+
+    if (materialAbierto) {
+        AlertDialog(
+            onDismissRequest = { materialAbierto = false },
+            confirmButton = { TextButton(onClick = { materialAbierto = false }) { Text("Cerrar") } },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) { ExplorarPerrosRecurso() } }
         )
-    )
+    }
+
+    // Al volver de una actividad o del perfil se recarga para actualizar objetivos y saludo.
+    LifecycleResumeEffect(Unit) {
+        homeViewModel.recargar()
+        objetivosViewModel.cargar()
+        onPauseOrDispose { }
+    }
 
     Scaffold(
         topBar = {
@@ -169,7 +157,7 @@ fun StudentHomeScreen(
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "¡Hola, ${uiState.nombreCompleto}!",
+                            text = uiState.saludo,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -179,6 +167,12 @@ fun StudentHomeScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.secondary
                         )
+                        if (!uiState.tienePerfil) {
+                            TextButton(
+                                onClick = onNavigateToProfile,
+                                contentPadding = PaddingValues(0.dp)
+                            ) { Text("Personaliza tu perfil") }
+                        }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Selecciona una materia para practicar tus desafíos:",
@@ -189,15 +183,37 @@ fun StudentHomeScreen(
                 }
             }
 
-            // Listado de Tarjetas por Materia (conectadas a la configuración docente via ViewModel)
-            materias.forEach { materia ->
-                val config = homeViewModel.obtenerConfiguracion(materia.nombre)
-
-                MateriaCard(
-                    materia = materia,
-                    config = config,
-                    onClick = { onSelectMateria(materia.oaId) }
+            // Solo las asignaturas con objetivos asignados por el docente
+            when (val estado = objetivosUi) {
+                ObjetivosEstudianteUiState.Cargando -> CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
+                is ObjetivosEstudianteUiState.Error -> {
+                    Text(estado.mensaje, color = MaterialTheme.colorScheme.error)
+                    Button(onClick = objetivosViewModel::cargar, modifier = Modifier.fillMaxWidth()) {
+                        Text("Reintentar")
+                    }
+                }
+                is ObjetivosEstudianteUiState.Exito -> {
+                    if (estado.asignaturas.isEmpty()) {
+                        Text("Aún no tienes objetivos asignados")
+                    }
+                    estado.asignaturas.forEach { grupo ->
+                        val materia = MateriaItem(
+                            asignaturaId = grupo.asignatura.id,
+                            nombre = grupo.asignatura.nombre,
+                            icono = iconoDe(grupo.asignatura.id),
+                            objetivos = grupo.objetivos
+                        )
+                        MateriaCard(
+                            materia = materia,
+                            config = homeViewModel.obtenerConfiguracion(materia.nombre),
+                            intentosUsados = uiState.intentosUsados[materia.asignaturaId] ?: 0,
+                            onClick = { onSelectMateria(materia.asignaturaId) },
+                            onMaterial = { materialAbierto = true }
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -223,37 +239,6 @@ fun StudentHomeScreen(
                 )
             }
 
-            OutlinedButton(
-                onClick = onNavigateToExplorarPerros,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(Icons.Default.Pets, contentDescription = null)
-                Spacer(modifier = Modifier.width(10.dp))
-                Text("Conoce a los perros", style = MaterialTheme.typography.titleMedium)
-            }
-
-            // Acceso al CRUD de resultados guardados en el microservicio
-            OutlinedButton(
-                onClick = onNavigateToHistorial,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Cloud,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "Mi Historial en el Servidor",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
@@ -270,7 +255,9 @@ fun StudentHomeScreen(
 private fun MateriaCard(
     materia: MateriaItem,
     config: EvaluacionConfigUi?,
-    onClick: () -> Unit
+    intentosUsados: Int,
+    onClick: () -> Unit,
+    onMaterial: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -310,23 +297,38 @@ private fun MateriaCard(
                                 fontSize = 18.sp
                             )
                         )
-                        Badge(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                            Text(
-                                text = materia.codigoMineduc,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
                     }
                 }
             }
 
-            Text(
-                text = materia.descripcion,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            // Objetivos asignados con su estado simple (sin puntajes ni promedios)
+            materia.objetivos.forEach { objetivo ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (objetivo.logrado) "✓" else "…",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (objetivo.logrado) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outline
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(objetivo.codigo, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text(objetivo.descripcion, style = MaterialTheme.typography.bodyMedium)
+                        if (!objetivo.tieneActividades) {
+                            Text(
+                                text = "Este objetivo aún no tiene actividades",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (objetivo.logrado) "Logrado" else "En proceso",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
             // Panel de Parámetros Docentes Conectados (Sin emojis, usando Icons oficiales)
             Card(
@@ -385,26 +387,11 @@ private fun MateriaCard(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "Intentos: ${config.maxIntentos}",
+                                    text = textoIntentosUsados(intentosUsados, config.maxIntentos),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Lightbulb,
-                                contentDescription = null,
-                                tint = if (config.permitirPistas) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (config.permitirPistas) "Pistas didácticas activadas" else "Evaluación estricta sin pistas",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -416,7 +403,7 @@ private fun MateriaCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Evaluación estándar de Segundo Básico disponible",
+                                text = "Tu docente aún no habilitó esta evaluación",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -428,6 +415,7 @@ private fun MateriaCard(
             // Botón interactivo de inicio de actividades
             Button(
                 onClick = onClick,
+                enabled = config != null && materia.objetivos.any { it.tieneActividades },
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -443,6 +431,28 @@ private fun MateriaCard(
                     contentDescription = null
                 )
             }
+
+            // Material de aprendizaje: independiente de la evaluación
+            OutlinedButton(
+                onClick = onMaterial,
+                enabled = tieneMaterialDeAprendizaje(materia.asignaturaId),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text(
+                    text = textoBotonMaterial(materia.asignaturaId),
+                    style = MaterialTheme.typography.titleSmall
+                )
+            }
         }
     }
+}
+
+private fun iconoDe(asignaturaId: Int): ImageVector = when (asignaturaId) {
+    1 -> Icons.Default.AutoStories
+    2 -> Icons.Default.Calculate
+    3 -> Icons.Default.Forest
+    else -> Icons.Default.Public
 }

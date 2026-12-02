@@ -1,4 +1,4 @@
-package cl.duoc.mpazpro.viewmodel.student
+package cl.duoc.mpazpro.viewmodel.teacher
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FormatListNumbered
-import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.Save
@@ -35,6 +34,7 @@ import cl.duoc.mpazpro.ui.components.CustomValidatedField
 import cl.duoc.mpazpro.viewmodel.teacher.TeacherFormViewModel
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import cl.duoc.mpazpro.data.model.Asignaturas
 import cl.duoc.mpazpro.ui.theme.AzulInstitucional
 
 /**
@@ -46,11 +46,17 @@ import cl.duoc.mpazpro.ui.theme.AzulInstitucional
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TeacherFormScreen(
+    asignaturaId: Int,
     onBack: () -> Unit,
-    onNavigateToExport: (() -> Unit)? = null,
     viewModel: TeacherFormViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val nombreAsignatura = Asignaturas.nombreDe(asignaturaId)
+
+    // El docente solo configura la asignatura que eligió al entrar.
+    LaunchedEffect(asignaturaId) {
+        if (uiState.asignatura != nombreAsignatura) viewModel.iniciarParaAsignatura(nombreAsignatura)
+    }
     val context = LocalContext.current
     val scrollState = rememberScrollState()
 
@@ -69,28 +75,10 @@ fun TeacherFormScreen(
         )
     }
 
-    val asignaturas = listOf(
-        "Matemática",
-        "Lenguaje y Comunicación",
-        "Ciencias Naturales",
-        "Historia y Geografía"
-    )
-
-    var mostrarContenidos by remember { mutableStateOf(false) }
-    if (mostrarContenidos) {
-        val asignaturaId = when (uiState.asignatura) {
-            "Lenguaje y Comunicación" -> 1
-            "Matemática" -> 2
-            "Ciencias Naturales" -> 3
-            else -> 4
-        }
-        ContenidosDocenteDialog(asignaturaId, onCerrar = { mostrarContenidos = false })
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Configuración de Evaluación") },
+                title = { Text("Parámetros · $nombreAsignatura") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -129,40 +117,9 @@ fun TeacherFormScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Ingrese los datos del docente y configure los intentos de la prueba final por asignatura.",
+                        text = "Estos parámetros aplican solo a $nombreAsignatura.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Text(
-                text = "Asignatura a Evaluar:",
-                style = MaterialTheme.typography.labelLarge
-            )
-
-            // Selector de Asignatura (Chips horizontales)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                asignaturas.take(2).forEach { asignatura ->
-                    FilterChip(
-                        selected = uiState.asignatura == asignatura,
-                        onClick = { viewModel.onAsignaturaChange(asignatura) },
-                        label = { Text(asignatura, style = MaterialTheme.typography.bodySmall) }
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                asignaturas.drop(2).forEach { asignatura ->
-                    FilterChip(
-                        selected = uiState.asignatura == asignatura,
-                        onClick = { viewModel.onAsignaturaChange(asignatura) },
-                        label = { Text(asignatura, style = MaterialTheme.typography.bodySmall) }
                     )
                 }
             }
@@ -216,51 +173,6 @@ fun TeacherFormScreen(
                 },
                 errorMessage = uiState.fechaLimiteError
             )
-
-            // 5. Switch: Permitir pistas didácticas
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Lightbulb,
-                            contentDescription = null,
-                            tint = if (uiState.permitirPistas) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Permitir pistas pedagógicas",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = if (uiState.permitirPistas) "Pistas y apoyos didácticos activados para 2.° Básico" else "Evaluación estricta sin pistas de apoyo",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Switch(
-                        checked = uiState.permitirPistas,
-                        onCheckedChange = { viewModel.onPermitirPistasChange(it) }
-                    )
-                }
-            }
 
             // 6. Checkbox: Confirmación obligatoria de parámetros antes de guardar
             Card(
@@ -326,8 +238,8 @@ fun TeacherFormScreen(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                     Row(
-                        modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -341,6 +253,16 @@ fun TeacherFormScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
+                    }
+                    uiState.avisoSinObjetivos?.let { aviso ->
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = aviso,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     }
                 }
             }
@@ -356,44 +278,7 @@ fun TeacherFormScreen(
             ) {
                 Icon(Icons.Default.Save, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Guardar Parámetros de Evaluación", style = MaterialTheme.typography.titleMedium)
-            }
-
-            // Acción secundaria: Limpiar formulario
-            OutlinedButton(
-                onClick = { viewModel.limpiarFormulario() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Limpiar Formulario", style = MaterialTheme.typography.bodyMedium)
-            }
-
-            FilledTonalButton(
-                onClick = { mostrarContenidos = true },
-                modifier = Modifier.fillMaxWidth().height(48.dp)
-            ) {
-                Text("Gestionar objetivos y actividades")
-            }
-
-            if (onNavigateToExport != null) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                FilledTonalButton(
-                    onClick = onNavigateToExport,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Icon(Icons.Default.FolderShared, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Generar y Exportar Reportes")
-                }
+                Text("Guardar", style = MaterialTheme.typography.titleMedium)
             }
         }
     }

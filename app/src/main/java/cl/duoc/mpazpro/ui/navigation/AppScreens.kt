@@ -5,13 +5,18 @@ package cl.duoc.mpazpro.ui.navigation
  */
 sealed class AppScreens(val route: String) {
     data object InicioRol : AppScreens("inicio_rol")
-    data object FormularioDocente : AppScreens("formulario_docente")
+    data object InicioUtp : AppScreens("inicio_utp")
+    data object InicioDocente : AppScreens("inicio_docente")
+    data object FormularioDocente : AppScreens("formulario_docente/{asignaturaId}") {
+        fun createRoute(asignaturaId: Int) = "formulario_docente/$asignaturaId"
+    }
     data object HomeEstudiante : AppScreens("home_estudiante")
     data object ActividadesEstudiante : AppScreens("actividades_estudiante/{oaId}") {
         fun createRoute(oaId: Int) = "actividades_estudiante/$oaId"
     }
-    data object ExplorarPerros : AppScreens("explorar_perros")
     data object PerfilCamara : AppScreens("perfil_camara")
-    data object HistorialServidor : AppScreens("historial_servidor")
+    data object ObjetivosDocente : AppScreens("objetivos_docente/{asignaturaId}") {
+        fun createRoute(asignaturaId: Int) = "objetivos_docente/$asignaturaId"
+    }
     data object ExportarReporte : AppScreens("exportar_reporte")
 }

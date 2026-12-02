@@ -1,4 +1,4 @@
-package cl.duoc.mpazpro.viewmodel.teacher
+package cl.duoc.mpazpro.viewmodel.utp
 
 import cl.duoc.mpazpro.data.remote.ContenidosApi
 import cl.duoc.mpazpro.data.remote.dto.ActividadDto

@@ -2,6 +2,7 @@ package cl.duoc.mpazpro.data.repository
 
 import cl.duoc.mpazpro.data.remote.ResultadosApi
 import cl.duoc.mpazpro.data.remote.RetrofitClient
+import cl.duoc.mpazpro.data.remote.dto.AprobacionDto
 import cl.duoc.mpazpro.data.remote.dto.ResultadoDto
 import kotlinx.coroutines.CancellationException
 import retrofit2.Response
@@ -18,6 +19,10 @@ class ResultadosRemoteRepository(
 
     suspend fun listar(estudianteId: Int? = null, oaId: Int? = null): Result<List<ResultadoDto>> =
         ejecutar { api.listar(estudianteId, oaId) }
+
+    /** Intentos, promedio y si el estudiante aprobó el objetivo (calculado por ms-resultados). */
+    suspend fun aprobacion(estudianteId: Int, oaId: Int): Result<AprobacionDto> =
+        ejecutar { api.aprobacion(estudianteId, oaId) }
 
     suspend fun obtener(id: Int): Result<ResultadoDto> = ejecutar { api.obtener(id) }
 

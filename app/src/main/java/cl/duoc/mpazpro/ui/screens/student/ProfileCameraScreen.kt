@@ -256,14 +256,6 @@ fun ProfileCameraScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    OutlinedTextField(
-                        value = uiState.curso,
-                        onValueChange = { viewModel.onCursoChange(it) },
-                        label = { Text("Curso") },
-                        leadingIcon = { Icon(Icons.Default.School, contentDescription = null) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
                     Button(
                         onClick = { viewModel.guardarPerfil() },
                         modifier = Modifier

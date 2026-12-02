@@ -49,17 +49,26 @@ En el escenario planteado, las actividades y evaluaciones de las asignaturas pri
 
 La aplicación incorpora formularios para configurar parámetros de evaluación, mecanismos de apoyo pedagógico, reportes de resultados y acceso a recursos nativos del dispositivo.
 
-La app conserva los parámetros, los resultados de las evaluaciones y las actividades precargadas en el dispositivo. Utiliza microservicios locales para el catálogo curricular y el historial remoto, y consulta Dog CEO para la actividad de observación de perros.
+La app conserva los parámetros, los resultados de las evaluaciones y las actividades precargadas en el dispositivo. Utiliza microservicios locales para el catálogo curricular y los resultados, y consulta Dog CEO para el recurso de observación de perros en Ciencias Naturales.
 
 Para fines académicos y de demostración, se utilizan actividades precargadas e identificadores de estudiantes simulados.
 
-### Perfiles Considerados
+### Perfiles y flujo
 
-El proyecto contempla tres perfiles dentro del contexto del sistema:
+La app separa tres perfiles desde la pantalla de inicio. Cada uno tiene su propio grafo de navegación y su pantalla de inicio. El flujo del caso es **Autorización UTP → Asignación Docente → Ejecución Estudiante**:
 
-1. **Jefatura UTP:** Perfil considerado dentro de la estructura curricular y de los objetivos de aprendizaje.
-2. **Docente de Segundo Básico:** Acceso a la configuración de parámetros de evaluación y generación de reportes académicos.
-3. **Estudiante de Segundo Básico:** Acceso a actividades interactivas con selección de respuestas, retroalimentación y ayudas pedagógicas configurables.
+| Perfil | Qué hace | Qué no hace |
+|---|---|---|
+| **Jefatura UTP** | Elige una de las 4 asignaturas y crea, edita y autoriza sus objetivos de aprendizaje (OA) y actividades. | No ve resultados de alumnos. |
+| **Docente** | Elige su asignatura al entrar (MVP sin login). Ve los OA autorizados por UTP, marca cuáles asigna al curso y consulta el rendimiento por OA (intentos, promedio y *Logrado* / *Refuerzo*). Configura parámetros de evaluación y exporta informes con su observación. | No crea ni edita OA. |
+| **Estudiante** | Ve sus asignaturas y solo los OA que el docente asignó. Resuelve las actividades y ve un estado simple por OA (✓ logrado / en proceso). | No ve puntajes, promedios ni informes. |
+
+Detalles del flujo:
+
+- **Asignación.** Un OA asignado es un OA autorizado de la asignatura que el docente marcó. La selección se guarda en SharedPreferences, por asignatura, junto a los parámetros de evaluación.
+- **Resultados.** Al terminar una evaluación, la app guarda el resultado en Room y, además, intenta enviarlo a `ms-resultados` por cada OA asignado. Si el servidor no responde, el estudiante no ve ningún error y Room conserva el resultado.
+- **Estado del OA.** El docente y el estudiante consultan `GET /api/resultados/aprobacion?estudianteId=X&oaId=Y`. El servidor responde `intentos`, `promedio` y `aprobado`, con una regla simple: al menos 2 resultados y promedio de puntaje de 60 o más. El estudiante solo recibe el resultado como ✓ o "en proceso".
+- **Alcance.** Es un MVP con datos ficticios. La app apoya al docente y no lo reemplaza; no genera diagnósticos automáticos.
 
 ---
 
@@ -99,7 +108,7 @@ La aplicación incorpora actividades didácticas para cuatro asignaturas de Segu
 - Ciencias Naturales.
 - Historia y Geografía.
 
-Room incluye **ocho actividades precargadas** asociadas a objetivos de aprendizaje. En **Panel Docente / UTP → Gestionar objetivos y actividades**, el docente puede listar, crear, editar y eliminar los objetivos de la asignatura seleccionada y las actividades de cada objetivo. También puede cambiar la autorización del objetivo. El catálogo se guarda en `ms-contenidos`.
+Room incluye **ocho actividades precargadas** asociadas a objetivos de aprendizaje. En **Jefatura UTP → asignatura**, la UTP puede listar, crear, editar y eliminar los objetivos de la asignatura seleccionada y las actividades de cada objetivo. También cambia la autorización del objetivo. El catálogo se guarda en `ms-contenidos`.
 
 ### 2. Formularios con Validaciones Desacopladas
 
@@ -130,7 +139,7 @@ El máximo de intentos se aplica al estudiante simulado cuando hay parámetros g
 
 ### 3. Actividades Interactivas para Estudiantes
 
-La pantalla `StudentActivityScreen` consulta las actividades de los objetivos remotos autorizados de la asignatura. Usa Room si falla la conexión, si la asignatura carece de objetivos remotos o si sus objetivos autorizados todavía no tienen actividades.
+La pantalla `StudentActivityScreen` consulta las actividades de los objetivos remotos autorizados por UTP y asignados por el docente en la asignatura. Usa Room si falla la conexión, si la asignatura carece de objetivos remotos o si sus objetivos autorizados todavía no tienen actividades.
 
 Sus características incluyen:
 
@@ -176,7 +185,6 @@ Entre los componentes relevantes se encuentran:
 - **DAO:** Interfaces para ejecutar operaciones sobre las tablas.
 - **AppRepository:** Centraliza las operaciones de acceso a datos.
 - **StudentActivityViewModel:** Administra la carga de actividades, respuestas y resultados.
-- **StudentActivityViewModelFactory:** Permite construir el ViewModel entregándole el repositorio.
 - **TeacherFormViewModel:** Gestiona el estado y las validaciones del formulario docente.
 
 Para administrar cambios en la estructura de la base de datos se implementó `MIGRATION_1_2`, que incorpora tres columnas de alternativas incorrectas a las actividades existentes sin eliminar sus registros.
@@ -206,30 +214,20 @@ Los registros permanecen almacenados después de cerrar y volver a abrir la apli
 
 Room registra el número de intento por objetivo para el estudiante simulado. Los resultados e intentos de las actividades remotas se agrupan por el objetivo local de cada asignatura. El historial remoto tiene su propio flujo de consulta y edición.
 
-### 7. Generación de Reportes JSON con Resultados Reales
+### 7. Informe pedagógico general (perfil docente)
 
-La aplicación permite generar reportes académicos en formato JSON utilizando los registros almacenados en Room.
+Desde **Docente → Informes y observaciones** (siempre disponible, sin elegir asignatura) se genera un informe JSON general del estudiante. Reúne los resultados de `ms-resultados` y los objetivos de `ms-contenidos`.
 
-La información del reporte incluye:
+El informe incluye:
 
-- Establecimiento educacional.
-- Comuna.
-- Nivel educativo.
-- Curso.
-- Docente evaluador.
-- Asignatura.
-- Fecha de emisión.
-- Cantidad de registros de resultados.
-- Porcentaje promedio de logro.
-- Resultados agrupados por Objetivo de Aprendizaje.
+- Establecimiento, comuna, nivel y curso.
+- **Puntaje global:** promedio de todos los resultados del estudiante.
+- **Desglose por asignatura:** para cada objetivo con resultados, los resultados registrados, el promedio y el estado (*Logrado*, *Refuerzo* o *En proceso*).
+- **Fortalezas:** objetivos logrados.
+- **Áreas de refuerzo:** objetivos con 2 o más resultados y promedio menor a 60.
+- **Observación del docente:** texto libre que el docente escribe antes de guardar o exportar.
 
-Los resultados se pueden **filtrar por asignatura**, evitando incluir objetivos que no correspondan a la materia seleccionada.
-
-Las estadísticas son calculadas desde los registros disponibles en la base de datos, en lugar de utilizar porcentajes ficticios.
-
-Cuando no existen resultados para una asignatura, el reporte puede representar la ausencia de información mediante una lista vacía y un promedio nulo.
-
-La cantidad de registros representa resultados almacenados por objetivo, no necesariamente la cantidad de estudiantes o evaluaciones completas.
+El estado se calcula con la misma regla simple que `/api/resultados/aprobacion`: menos de 2 resultados es *En proceso*; con 2 o más, *Logrado* si el promedio es 60 o más y *Refuerzo* si es menor. La clasificación no es un diagnóstico automático: apoya la revisión del docente. Si los servicios no responden, la pantalla lo informa y permite reintentar.
 
 ### 8. Almacenamiento y Exportación de Reportes
 
@@ -288,7 +286,7 @@ Los dos servicios son aplicaciones Spring Boot 3 (Java 17) con bases de datos H2
 
 | Servicio | URL base en el emulador | Rutas que consume Android |
 |---|---|---|
-| `ms-resultados` | `http://10.0.2.2:9081/` | `/api/resultados` (GET y POST), `/api/resultados/{id}` (GET, PUT y DELETE). El listado admite `estudianteId` u `oaId` como filtros. |
+| `ms-resultados` | `http://10.0.2.2:9081/` | `/api/resultados` (GET y POST), `/api/resultados/{id}` (GET, PUT y DELETE) y `/api/resultados/aprobacion?estudianteId&oaId` (GET). El listado admite `estudianteId` u `oaId` como filtros. |
 | `ms-contenidos` | `http://10.0.2.2:9082/` | `/api/objetivos` y `/api/actividades` (GET y POST), y sus rutas `/{id}` (GET, PUT y DELETE). El listado de actividades admite el filtro `oaId`. |
 
 Las URL están definidas en `data/remote/RetrofitClient.kt`. En el emulador estándar, `10.0.2.2` apunta al equipo anfitrión. En un teléfono físico conectado a la misma red, sustituye `10.0.2.2` por la IP del anfitrión en las dos URL locales y recompila. El manifiesto declara el permiso `INTERNET` y permite el tráfico HTTP de desarrollo.
@@ -313,17 +311,28 @@ cd mpaz-backend/ms-contenidos
 ./mvnw spring-boot:run
 ```
 
-- Desde **Mis Asignaturas → Mi Historial en el Servidor**, el estudiante puede consultar, crear, editar y eliminar registros de `ms-resultados`.
-- Desde **Panel Docente / UTP → Gestionar objetivos y actividades**, el docente administra el catálogo de `ms-contenidos`. Cuando la asignatura tiene objetivos remotos, el estudiante recibe las actividades de los objetivos autorizados.
+Si usas la versión del backend con MySQL en Docker, levanta primero las bases desde la raíz del backend con `docker compose up -d` y luego arranca los dos servicios.
+
+Con `ms-contenidos` en marcha, carga objetivos y actividades de ejemplo (datos ficticios, 3 objetivos por asignatura, autorizados con 2 actividades cada uno; queda 1 en borrador por asignatura, salvo Ciencias Naturales, que tiene los 3 autorizados). El script no repite la carga si el catálogo ya tiene objetivos:
+
+```bash
+bash docs/seed-objetivos.sh
+```
+
+Luego prueba el flujo en el emulador: entra como **Jefatura UTP** para revisar o autorizar objetivos, como **Docente** para asignarlos al curso y como **Estudiante** para resolverlos.
+
+- Desde **Jefatura UTP**, la UTP administra el catálogo de `ms-contenidos`.
+- Desde **Docente → Objetivos de aprendizaje**, el docente ve los OA autorizados de su asignatura, los asigna y consulta el rendimiento que calcula `ms-resultados` (solo lectura).
+- El estudiante recibe las actividades de los objetivos autorizados y asignados, y sus resultados se envían a `ms-resultados`.
 - Los repositorios remotos exponen los errores HTTP y de conexión a sus ViewModels. En contenidos, el mensaje del servidor se muestra cuando está disponible para HTTP 400 o 404.
 
-![Pantalla Historial en el servidor](docs/capturas/historial-servidor.png)
+![Pantalla Historial en el servidor (versión anterior a la separación por perfiles)](docs/capturas/historial-servidor.png)
 
 ## API externa Dog CEO
 
-En **Mis Asignaturas → Conoce a los perros**, una foto aleatoria acompaña preguntas para observar y describir al animal. La pantalla indica cuándo está cargando, permite solicitar otra foto y ofrece reintentar si ocurre un error.
+En las actividades de **Ciencias Naturales**, una foto aleatoria acompaña preguntas para observar y describir al animal. El recurso indica cuándo está cargando, permite solicitar otra foto y ofrece reintentar si ocurre un error; la actividad sigue funcionando aunque la API falle.
 
-`DogCeoApi` consulta `GET https://dog.ceo/api/breeds/image/random` sin autenticación. `DogCeoRepository` usa la URL devuelta para descargar la foto desde `images.dog.ceo` y el ViewModel prepara la imagen para Compose. La pantalla necesita acceso a Internet y funciona independientemente de los microservicios locales. [Documentación de Dog CEO](https://dog.ceo/dog-api/documentation/random)
+`DogCeoApi` consulta `GET https://dog.ceo/api/breeds/image/random` sin autenticación. `DogCeoRepository` usa la URL devuelta para descargar la foto desde `images.dog.ceo` y el ViewModel prepara la imagen para Compose. El recurso necesita acceso a Internet y funciona independientemente de los microservicios locales. [Documentación de Dog CEO](https://dog.ceo/dog-api/documentation/random)
 
 ## Estructura general del proyecto
 
@@ -404,12 +413,12 @@ Desde la raíz del repositorio, ejecuta los siguientes comandos con el Gradle Wr
 
 Las evidencias están en `docs/capturas/`:
 
-- Pantalla de la app **Mi Historial en el Servidor**, conectada a `ms-resultados` (ver captura en la sección de microservicios).
+- Pantalla **Historial en el servidor** de la versión anterior, conectada a `ms-resultados` (ver captura en la sección de microservicios).
 - [Resumen de 42 pruebas unitarias](docs/capturas/test-resultados-42.png), de la integración con `ms-resultados`.
 - Cobertura JaCoCo del [repositorio remoto](docs/capturas/jacoco-repositorio.png) y del [ViewModel](docs/capturas/jacoco-viewmodel.png).
 - Verificación de la firma del APK ([apksigner](docs/capturas/apk-firmado-apksigner.txt)) y datos del almacén de claves ([keytool](docs/capturas/keystore-jks-keytool.txt)).
 
-Las capturas de pruebas y JaCoCo corresponden a la integración de resultados. En la revisión `c635612` se ejecutaron 81 pruebas unitarias, todas aprobadas, incluidas las de contenidos y Dog CEO.
+Las capturas de pruebas y JaCoCo corresponden a la integración de resultados. En la revisión `c635612` se ejecutaron 81 pruebas unitarias, todas aprobadas, incluidas las de contenidos y Dog CEO. Tras la separación por perfiles la suite suma 103 pruebas unitarias: se añadieron las del ViewModel docente (filtro por asignatura y autorización, estados, asignación y rendimiento), las del ViewModel del estudiante (sin promedio ni puntaje), la asignación en SharedPreferences, la consulta de aprobación y el envío de resultados. La suite actual reúne 214 pruebas unitarias, todas aprobadas, con cobertura de líneas e instrucciones superior al 80 % en los paquetes `viewmodel` (y sus subpaquetes `student`, `teacher` y `utp`) y `data.repository`, medida con `createDebugUnitTestCoverageReport`. Las capturas de la carpeta `docs/capturas` corresponden a revisiones anteriores.
 
 ## APK firmado
 

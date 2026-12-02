@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.duoc.mpazpro.viewmodel.teacher.ExportReportViewModel
+import cl.duoc.mpazpro.viewmodel.teacher.InformeGeneral
+import cl.duoc.mpazpro.viewmodel.teacher.InformeUiState
 
 /**
  * Pantalla simplificada y unificada para la generación y exportación del Reporte Académico del Estudiante.
@@ -40,6 +42,7 @@ fun ExportReportScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val resultados by viewModel.resultados.collectAsStateWithLifecycle()
+    val informe by viewModel.informe.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
 
     // Launcher de SAF para guardar en ubicación elegida por el usuario
@@ -173,6 +176,14 @@ fun ExportReportScreen(
                 }
             }
 
+            // Informe pedagógico general (todas las asignaturas) y observación del docente
+            InformeGeneralCard(
+                informe = informe,
+                observacion = uiState.observacionDocente,
+                onObservacionChange = viewModel::onObservacionChange,
+                onReintentar = viewModel::cargarInforme
+            )
+
             // Generador Unificado de Reporte
             Card(
                 colors = CardDefaults.cardColors(
@@ -273,4 +284,66 @@ fun ExportReportScreen(
             }
         }
     }
+}
+
+/** Resumen en pantalla del informe general: puntaje global, desglose, fortalezas y refuerzo. */
+@Composable
+private fun InformeGeneralCard(
+    informe: InformeUiState,
+    observacion: String,
+    onObservacionChange: (String) -> Unit,
+    onReintentar: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Informe pedagógico general", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            when (informe) {
+                InformeUiState.Cargando -> CircularProgressIndicator()
+                is InformeUiState.Error -> {
+                    Text(informe.mensaje, color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick = onReintentar) { Text("Reintentar") }
+                }
+                is InformeUiState.Exito -> ResumenInforme(informe.informe)
+            }
+            OutlinedTextField(
+                value = observacion,
+                onValueChange = onObservacionChange,
+                label = { Text("Observación del docente") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResumenInforme(informe: InformeGeneral) {
+    Text(
+        "Puntaje global: ${informe.puntajeGlobal}% (${informe.totalResultados} resultados)",
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold
+    )
+    informe.asignaturas.forEach { asignatura ->
+        Text(asignatura.nombre, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        if (asignatura.objetivos.isEmpty()) {
+            Text("Sin resultados", style = MaterialTheme.typography.bodySmall)
+        }
+        asignatura.objetivos.forEach { objetivo ->
+            Text(
+                "${objetivo.codigo}: resultados ${objetivo.resultadosRegistrados} · " +
+                    "promedio ${objetivo.promedio} · ${objetivo.estado.etiqueta}",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+    Text("Fortalezas", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    if (informe.fortalezas.isEmpty()) Text("Aún no hay objetivos logrados.", style = MaterialTheme.typography.bodySmall)
+    informe.fortalezas.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+    Text("Áreas de refuerzo", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    if (informe.areasRefuerzo.isEmpty()) Text("Ninguna por ahora.", style = MaterialTheme.typography.bodySmall)
+    informe.areasRefuerzo.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
 }

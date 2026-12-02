@@ -145,24 +145,13 @@ class TeacherFormViewModel(
         }
     }
 
-    fun onAsignaturaChange(asignatura: String) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                asignatura = asignatura,
-                isSuccess = false
-            )
-        }
-        // Al cambiar de asignatura, cargar configuración previamente guardada
+    /**
+     * Prepara el formulario para la asignatura elegida al entrar como docente:
+     * parte de un formulario limpio y carga solo lo guardado para esa asignatura.
+     */
+    fun iniciarParaAsignatura(asignatura: String) {
+        _uiState.value = TeacherFormUiState(asignatura = asignatura)
         cargarConfigDesdePreferences(asignatura)
-    }
-
-    fun onPermitirPistasChange(permitir: Boolean) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                permitirPistas = permitir,
-                isSuccess = false
-            )
-        }
     }
 
     fun onConfirmarParametrosChange(confirmado: Boolean) {
@@ -245,7 +234,8 @@ class TeacherFormViewModel(
                 fechaLimiteError = errFecha,
                 confirmarParametrosError = errConfirmacion,
                 isSuccess = !hayErrores,
-                successMessage = if (!hayErrores) "Parámetros guardados exitosamente para ${actual.asignatura}" else null
+                successMessage = if (!hayErrores) "Parámetros guardados exitosamente para ${actual.asignatura}" else null,
+                avisoSinObjetivos = if (!hayErrores && sinObjetivosAsignados(actual.asignatura)) AVISO_SIN_OBJETIVOS else null
             )
         }
 
@@ -276,7 +266,16 @@ class TeacherFormViewModel(
         return !hayErrores
     }
 
+    /** Sin objetivos asignados el estudiante no ve la asignatura; se avisa, pero se guarda igual. */
+    private fun sinObjetivosAsignados(asignatura: String): Boolean =
+        ConfiguracionEvaluacion.obtenerObjetivosAsignados(context, asignatura).isEmpty()
+
     fun limpiarFormulario() {
-        _uiState.value = TeacherFormUiState()
+        _uiState.value = TeacherFormUiState(asignatura = _uiState.value.asignatura)
+    }
+
+    companion object {
+        const val AVISO_SIN_OBJETIVOS =
+            "Esta asignatura aún no tiene objetivos asignados; el estudiante no la verá todavía."
     }
 }
