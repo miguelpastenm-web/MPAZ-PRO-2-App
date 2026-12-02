@@ -410,7 +410,7 @@ Las evidencias están en `docs/capturas/`:
 
 - [Resumen de las 214 pruebas unitarias](docs/capturas/test-resultados-214.jpg), todas aprobadas.
 - Cobertura JaCoCo de la suite actual: [total](docs/capturas/jacoco-total.jpg), [`data.repository`](docs/capturas/jacoco-data-repository.jpg), [`viewmodel.student`](docs/capturas/jacoco-viewmodel-student.jpg) y [`viewmodel.teacher`](docs/capturas/jacoco-viewmodel-teacher.jpg).
-- Capturas de la app en el emulador, con los servicios locales en marcha:
+- Capturas de la app en el emulador, con los servicios locales sobre MySQL en Docker y la base recién creada (dos evaluaciones completas del estudiante):
   [inicio](docs/capturas/app-01-inicio.png),
   [UTP](docs/capturas/app-02-utp-objetivos.png),
   [objetivos del docente](docs/capturas/app-03-docente-objetivos.png),
@@ -418,8 +418,10 @@ Las evidencias están en `docs/capturas/`:
   [inicio del estudiante](docs/capturas/app-05-estudiante-inicio.png),
   [material de aprendizaje](docs/capturas/app-06-estudiante-material.png),
   [actividad](docs/capturas/app-07-estudiante-actividad.png),
-  [evaluación guardada](docs/capturas/app-08-estudiante-evaluacion-guardada.png) e
-  [informe del docente](docs/capturas/app-09-docente-informe.png).
+  [evaluación guardada](docs/capturas/app-08-estudiante-evaluacion-guardada.png),
+  [objetivos logrados del estudiante](docs/capturas/app-10-estudiante-logrado.png),
+  [informe del docente](docs/capturas/app-09-docente-informe.png) y
+  [observación del docente](docs/capturas/app-11-docente-informe-observacion.png).
 - Verificación de la firma del APK ([apksigner](docs/capturas/apk-firmado-apksigner.txt)) y datos del almacén de claves ([keytool](docs/capturas/keystore-jks-keytool.txt)).
 
 Las capturas de pruebas, de JaCoCo y de la app corresponden a la versión actual. En la revisión `c635612` se ejecutaron 81 pruebas unitarias, todas aprobadas, incluidas las de contenidos y Dog CEO. Tras la separación por perfiles la suite suma 103 pruebas unitarias: se añadieron las del ViewModel docente (filtro por asignatura y autorización, estados, asignación y rendimiento), las del ViewModel del estudiante (sin promedio ni puntaje), la asignación en SharedPreferences, la consulta de aprobación y el envío de resultados. La suite actual reúne 214 pruebas unitarias, todas aprobadas, con cobertura de líneas e instrucciones superior al 80 % en los paquetes `viewmodel` (y sus subpaquetes `student`, `teacher` y `utp`) y `data.repository`, medida con `createDebugUnitTestCoverageReport`.
