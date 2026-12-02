@@ -413,6 +413,16 @@ Las evidencias están en `docs/capturas/`:
 - Pantalla **Historial en el servidor** de la versión anterior, conectada a `ms-resultados` (ver captura en la sección de microservicios).
 - [Resumen de 42 pruebas unitarias](docs/capturas/test-resultados-42.png), de la integración con `ms-resultados`.
 - Cobertura JaCoCo de la suite actual: [total](docs/capturas/jacoco-total.jpg), [`data.repository`](docs/capturas/jacoco-data-repository.jpg), [`viewmodel.student`](docs/capturas/jacoco-viewmodel-student.jpg) y [`viewmodel.teacher`](docs/capturas/jacoco-viewmodel-teacher.jpg).
+- Capturas de la app en el emulador, con los servicios locales en marcha:
+  [inicio](docs/capturas/app-01-inicio.png),
+  [UTP](docs/capturas/app-02-utp-objetivos.png),
+  [objetivos del docente](docs/capturas/app-03-docente-objetivos.png),
+  [parámetros del docente](docs/capturas/app-04-docente-parametros.png),
+  [inicio del estudiante](docs/capturas/app-05-estudiante-inicio.png),
+  [material de aprendizaje](docs/capturas/app-06-estudiante-material.png),
+  [actividad](docs/capturas/app-07-estudiante-actividad.png),
+  [evaluación guardada](docs/capturas/app-08-estudiante-evaluacion-guardada.png) e
+  [informe del docente](docs/capturas/app-09-docente-informe.png).
 - Verificación de la firma del APK ([apksigner](docs/capturas/apk-firmado-apksigner.txt)) y datos del almacén de claves ([keytool](docs/capturas/keystore-jks-keytool.txt)).
 
 Las capturas de JaCoCo corresponden a la suite actual; el resumen de 42 pruebas y la pantalla del historial corresponden a la integración de resultados. En la revisión `c635612` se ejecutaron 81 pruebas unitarias, todas aprobadas, incluidas las de contenidos y Dog CEO. Tras la separación por perfiles la suite suma 103 pruebas unitarias: se añadieron las del ViewModel docente (filtro por asignatura y autorización, estados, asignación y rendimiento), las del ViewModel del estudiante (sin promedio ni puntaje), la asignación en SharedPreferences, la consulta de aprobación y el envío de resultados. La suite actual reúne 214 pruebas unitarias, todas aprobadas, con cobertura de líneas e instrucciones superior al 80 % en los paquetes `viewmodel` (y sus subpaquetes `student`, `teacher` y `utp`) y `data.repository`, medida con `createDebugUnitTestCoverageReport`.
