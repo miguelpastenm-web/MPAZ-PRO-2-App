@@ -84,7 +84,7 @@ Detalles del flujo:
 - **Estado de la interfaz.** AndroidX Lifecycle y ViewModel con `StateFlow`.
 - **Concurrencia:** Kotlin Coroutines.
 - **Red.** Retrofit 2.11 con Gson y OkHttp.
-- **Backend local:** Spring Boot 3 (Java 17) con MySQL en Docker (perfil `h2` opcional), repositorio [mpaz-backend](https://github.com/miguelpastenm-web/mpaz-backend).
+- **Backend local:** Spring Boot 3 (Java 17) con MySQL en Docker (perfil `h2` opcional), carpeta [`backend/`](backend/) de este mismo repositorio.
 - **Pruebas.** JUnit 4 y JUnit 5, Kotest, MockK y kotlinx-coroutines-test. El módulo declara AndroidX Test, Espresso y Compose UI Test para las pruebas instrumentadas.
 - **Cobertura:** JaCoCo (reporte de Android Gradle Plugin).
 - **Acceso a datos:** DAO y patrón Repository.
@@ -279,36 +279,32 @@ El botón **Escuchar Instrucción** usa Text-to-Speech de Android cuando el moto
 
 ## Microservicios y configuración del emulador
 
-Los dos servicios son aplicaciones Spring Boot 3 (Java 17), cada uno con su propia base MySQL en Docker (el perfil `h2` permite ejecutarlos sin Docker). El código y los contratos están en [mpaz-backend](https://github.com/miguelpastenm-web/mpaz-backend).
+Los dos servicios son aplicaciones Spring Boot 3 (Java 17), cada uno con su propia base MySQL en Docker (el perfil `h2` permite ejecutarlos sin Docker). El código y los contratos están en [`backend/`](backend/) (ver [backend/README.md](backend/README.md)).
 
 | Servicio | URL base en el emulador | Rutas que consume Android |
 |---|---|---|
 | `ms-resultados` | `http://10.0.2.2:9081/` | `/api/resultados` (GET y POST), `/api/resultados/{id}` (GET, PUT y DELETE) y `/api/resultados/aprobacion?estudianteId&oaId` (GET). El listado admite `estudianteId` u `oaId` como filtros. |
 | `ms-contenidos` | `http://10.0.2.2:9082/` | `/api/objetivos` y `/api/actividades` (GET y POST), y sus rutas `/{id}` (GET, PUT y DELETE). El listado de actividades admite el filtro `oaId`. |
 
-Las URL están definidas en `data/remote/RetrofitClient.kt`. En el emulador estándar, `10.0.2.2` apunta al equipo anfitrión. En un teléfono físico conectado a la misma red, sustituye `10.0.2.2` por la IP del anfitrión en las dos URL locales y recompila. El manifiesto declara el permiso `INTERNET` y permite el tráfico HTTP de desarrollo.
+Las URL están definidas en `android-app/app/src/main/java/cl/duoc/mpazpro/data/remote/RetrofitClient.kt`. En el emulador estándar, `10.0.2.2` apunta al equipo anfitrión. En un teléfono físico conectado a la misma red, sustituye `10.0.2.2` por la IP del anfitrión en las dos URL locales y recompila. El manifiesto declara el permiso `INTERNET` y permite el tráfico HTTP de desarrollo.
 
-Instala JDK 17 en el anfitrión. Cada servicio incluye su Maven Wrapper (`mvnw`), que descarga Maven la primera vez. Clona el backend y ejecuta cada servicio desde su propia carpeta, en terminales distintas.
-
-```bash
-git clone https://github.com/miguelpastenm-web/mpaz-backend.git
-```
+Instala JDK 17 en el anfitrión. Cada servicio incluye su Maven Wrapper (`mvnw`), que descarga Maven la primera vez. Desde la raíz del repositorio, ejecuta cada servicio desde su propia carpeta, en terminales distintas.
 
 Terminal de resultados (9081)
 
 ```bash
-cd mpaz-backend/ms-resultados
+cd backend/ms-resultados
 ./mvnw spring-boot:run
 ```
 
 Terminal de contenidos (9082)
 
 ```bash
-cd mpaz-backend/ms-contenidos
+cd backend/ms-contenidos
 ./mvnw spring-boot:run
 ```
 
-Para usar MySQL, levanta primero las bases desde la raíz del backend con `docker compose up -d` y luego arranca los dos servicios. Para usar H2 sin Docker, agrega `-Dspring-boot.run.profiles=h2` al comando de cada servicio.
+Para usar MySQL, levanta primero las bases desde `backend/` con `docker compose up -d` y luego arranca los dos servicios. Para usar H2 sin Docker, agrega `-Dspring-boot.run.profiles=h2` al comando de cada servicio.
 
 Con `ms-contenidos` en marcha, carga objetivos y actividades de ejemplo (datos ficticios, 3 objetivos por asignatura, autorizados con 2 actividades cada uno; queda 1 en borrador por asignatura, salvo Ciencias Naturales, que tiene los 3 autorizados). El script no repite la carga si el catálogo ya tiene objetivos:
 
@@ -334,25 +330,31 @@ En **Ciencias Naturales**, el botón **Material de aprendizaje** muestra una fot
 Las pantallas Compose observan estados publicados por los ViewModels. `AppRepository` accede a Room mediante sus DAO. Los repositorios remotos utilizan Retrofit con Gson para consultar cada servicio. Las preferencias de evaluación y perfil usan SharedPreferences.
 
 ```text
-app/
-├── src/main/
-│   ├── AndroidManifest.xml
-│   └── java/cl/duoc/mpazpro/
-│       ├── MainActivity.kt
-│       ├── data/
-│       │   ├── local/         Base de datos, preferencias y almacenamiento de reportes
-│       │   ├── remote/        RetrofitClient, interfaces de API y dto/
-│       │   └── repository/    AppRepository y repositorios de cada API
-│       ├── ui/
-│       │   ├── components/    Campos validados y lector de instrucciones
-│       │   ├── navigation/    Rutas y grafo de navegación
-│       │   ├── screens/      Pantallas student/, teacher/ y utp/
-│       │   └── theme/         Colores, tipografía y tema
-│       └── viewmodel/         Estados y lógica de presentación
-├── src/test/                 Pruebas unitarias JVM
-└── src/androidTest/          Pruebas instrumentadas
-docs/capturas/               Evidencias de ejecución
-release/                     APK firmado del repositorio
+MPAZ-PRO-2-App/
+├── android-app/              Proyecto Android (abrir esta carpeta en Android Studio)
+│   ├── keystore/             Almacén de claves mpaz-release.jks
+│   └── app/
+│       ├── src/main/
+│       │   ├── AndroidManifest.xml
+│       │   └── java/cl/duoc/mpazpro/
+│       │       ├── MainActivity.kt
+│       │       ├── data/
+│       │       │   ├── local/         Base de datos, preferencias y almacenamiento de reportes
+│       │       │   ├── remote/        RetrofitClient, interfaces de API y dto/
+│       │       │   └── repository/    AppRepository y repositorios de cada API
+│       │       ├── ui/
+│       │       │   ├── components/    Campos validados y lector de instrucciones
+│       │       │   ├── navigation/    Rutas y grafo de navegación
+│       │       │   ├── screens/      Pantallas student/, teacher/ y utp/
+│       │       │   └── theme/         Colores, tipografía y tema
+│       │       └── viewmodel/         Estados y lógica de presentación
+│       ├── src/test/                 Pruebas unitarias JVM
+│       └── src/androidTest/          Pruebas instrumentadas
+├── backend/                  Microservicios Spring Boot y docker-compose.yml
+│   ├── ms-contenidos/        Objetivos y actividades (puerto 9082)
+│   └── ms-resultados/        Resultados y aprobación (puerto 9081)
+├── docs/                     Capturas, evidencias y script de datos de ejemplo
+└── release/                  APK firmado
 ```
 
 ## Instrucciones de Instalación y Ejecución
@@ -376,7 +378,7 @@ release/                     APK firmado del repositorio
 
 2. Abrir Android Studio y seleccionar **Open**.
 
-3. Seleccionar la carpeta donde se clonó el proyecto.
+3. Seleccionar la carpeta `android-app/` dentro del repositorio clonado.
 
 4. Esperar la sincronización de Gradle.
 
@@ -392,17 +394,18 @@ release/                     APK firmado del repositorio
 
 ## Pruebas unitarias y compilación
 
-Desde la raíz del repositorio, ejecuta los siguientes comandos con el Gradle Wrapper. En Windows, usa `gradlew.bat` en lugar de `./gradlew`.
+Desde la carpeta `android-app/`, ejecuta los siguientes comandos con el Gradle Wrapper. En Windows, usa `gradlew.bat` en lugar de `./gradlew`.
 
 ```bash
+cd android-app
 ./gradlew testDebugUnitTest
 ./gradlew assembleDebug
 ```
 
-- **Pruebas unitarias.** Los resultados XML quedan en `app/build/test-results/testDebugUnitTest/` y el informe HTML en `app/build/reports/tests/testDebugUnitTest/index.html`. La suite incluye pruebas de ambos microservicios y Dog CEO con respuestas simuladas.
-- **APK de depuración.** El archivo queda en `app/build/outputs/apk/debug/app-debug.apk`.
+- **Pruebas unitarias.** Los resultados XML quedan en `android-app/app/build/test-results/testDebugUnitTest/` y el informe HTML en `android-app/app/build/reports/tests/testDebugUnitTest/index.html`. La suite incluye pruebas de ambos microservicios y Dog CEO con respuestas simuladas.
+- **APK de depuración.** El archivo queda en `android-app/app/build/outputs/apk/debug/app-debug.apk`.
 - **Pruebas instrumentadas.** Ejecuta `./gradlew connectedDebugAndroidTest` con un emulador iniciado o un teléfono conectado.
-- **Cobertura JaCoCo.** Ejecuta `./gradlew createDebugUnitTestCoverageReport`. El informe HTML queda en `app/build/reports/coverage/test/debug/index.html`.
+- **Cobertura JaCoCo.** Ejecuta `./gradlew createDebugUnitTestCoverageReport`. El informe HTML queda en `android-app/app/build/reports/coverage/test/debug/index.html`.
 
 ## Capturas y evidencias de ejecución
 
@@ -428,20 +431,21 @@ Las capturas de pruebas, de JaCoCo y de la app corresponden a la versión actual
 
 ## APK firmado
 
-El repositorio incluye el [APK release firmado](release/mpaz-pro-release.apk) y el almacén de claves `keystore/mpaz-release.jks` (alias `mpaz`). La configuración `signingConfigs` de `app/build.gradle.kts` los usa en la variante `release`. Se versionan por requisito de la entrega académica; en un proyecto real, el almacén y sus credenciales se mantienen fuera del repositorio.
+El repositorio incluye el [APK release firmado](release/mpaz-pro-release.apk) y el almacén de claves `android-app/keystore/mpaz-release.jks` (alias `mpaz`). La configuración `signingConfigs` de `android-app/app/build.gradle.kts` los usa en la variante `release`. Se versionan por requisito de la entrega académica; en un proyecto real, el almacén y sus credenciales se mantienen fuera del repositorio.
 
 Para generar un APK con los cambios actuales:
 
 ```bash
+cd android-app
 ./gradlew assembleRelease
-cp app/build/outputs/apk/release/app-release.apk release/mpaz-pro-release.apk
+cp app/build/outputs/apk/release/app-release.apk ../release/mpaz-pro-release.apk
 ```
 
 Para comprobar la firma del APK y el almacén, usa `apksigner` de Android SDK Build-Tools y `keytool`:
 
 ```bash
 apksigner verify --verbose release/mpaz-pro-release.apk
-keytool -list -v -keystore keystore/mpaz-release.jks
+keytool -list -v -keystore android-app/keystore/mpaz-release.jks
 ```
 
 ## Pruebas Funcionales Realizadas
